@@ -868,6 +868,14 @@ test("grows a three-level tree, follows a lookup, inspects routing and scans lin
     .fill(target.key);
   await page.getByRole("button", { name: "Find this key" }).click();
   await expect(page.getByLabel("Read value")).toHaveText(target.value);
+  // A full-length key must stay inside the command panel even on a phone.
+  const original = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 730 });
+  await expect(page.locator(".console-feedback")).toContainText(target.key);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(320);
+  await page.setViewportSize(original);
   await expect(
     page.getByRole("combobox", { name: "PAGE EXPLORER", exact: true }),
   ).toHaveValue(String(target.page_id));
@@ -1549,4 +1557,226 @@ test("malformed recordings are rejected while the previous verified story remain
   await expect(page.locator(".story-source")).toContainText(retried.run_id);
   expect(await snapshot(page, database.url)).toEqual(primary);
   expect(errors).toEqual([]);
+});
+
+test("checkpoint highlights just the node pages reported by the engine", async ({
+  page,
+  database,
+}) => {
+  await page.goto(database.url);
+  const checkpoint = page.getByRole("button", {
+    name: "Checkpoint",
+    exact: true,
+  });
+  await page.getByRole("button", { name: "Insert 64 sample records" }).click();
+  await expect(page.getByTestId("record-count")).toHaveText("64");
+  await checkpoint.click();
+  await expect(page.getByTestId("checkpoint-generation")).toHaveText("1");
+  const first = await snapshot(page, database.url);
+
+  expect(first.page_count).toBeGreaterThan(10);
+  await page.getByLabel("Key", { exact: true }).fill(first.records[0].key);
+  await page.getByLabel("Value", { exact: true }).fill("updated");
+  await page.getByRole("button", { name: "Commit this put" }).click();
+  await expect(page.getByTestId("generation")).toHaveText("02");
+  await revealBytes(page);
+  await expect(page.locator(".byte-diff")).toContainText("bytes differ");
+  // Compare committed and checkpoint images before the write. The running
+  // process owns the files exclusively, so use read-only page snapshots.
+  const changed: number[] = [];
+  for (const { id } of first.pages) {
+    const state: Snapshot = await (
+      await page.request.get(database.url + "/api/snapshot?page=" + id)
+    ).json();
+    if (
+      !state.checkpoint_bytes ||
+      state.bytes.some((b, i) => b !== state.checkpoint_bytes![i])
+    )
+      changed.push(id);
+  }
+  await checkpoint.click();
+  await expect(page.getByTestId("checkpoint-generation")).toHaveText("2");
+  const done = await snapshot(page, database.url);
+  expect(changed).toContain(1);
+  expect(changed.length).toBeLessThan(first.page_count);
+  expect(done.events.at(-1)?.written_page_ids).toEqual([...changed, 0]);
+  const visible = await page
+    .locator(".canvas-page")
+    .evaluateAll((nodes) =>
+      nodes.map((n) => Number(n.getAttribute("data-page-id"))),
+    );
+  const recent = await page
+    .locator(".canvas-page[data-recent]")
+    .evaluateAll((nodes) =>
+      nodes.map((n) => Number(n.getAttribute("data-page-id"))),
+    );
+  expect(recent).toEqual(visible.filter((id) => changed.includes(id)));
+  const marked = await page
+    .locator(".page-map-cell[data-checkpoint]")
+    .evaluateAll((nodes) =>
+      nodes
+        .map((n) => Number(n.getAttribute("data-map-page")))
+        .sort((a, b) => a - b),
+    );
+  expect(marked).toEqual(changed);
+  await expect(page.locator(".byte-diff")).toContainText("Every byte matches");
+  const receipt = page.locator(".checkpoint-writes");
+  await receipt.locator("summary").click();
+  await expect(receipt.getByRole("button")).toHaveText(
+    [...changed, 0].map((id) => `P${String(id).padStart(3, "0")} ↗`),
+  );
+  await receipt.getByRole("button").last().click();
+  await expect(page.getByLabel("PAGE EXPLORER")).toHaveValue("0");
+  await expect(page.locator('.page-map-cell[tabindex="0"]')).toHaveAttribute(
+    "data-map-page",
+    String(first.root_page_id),
+  );
+  await checkpoint.click();
+  await expect(page.locator(".page-map-cell[data-checkpoint]")).toHaveCount(0);
+  await expect(page.locator(".rail-clean")).toContainText("0 node pages");
+  expect(
+    (await snapshot(page, database.url)).events.at(-1)?.written_page_ids,
+  ).toEqual([0]);
+  await expect(page.locator(".canvas-page[data-recent]")).toHaveCount(0);
+});
+
+test("compare all 13 worker stops and inspect receipts without changing live staging", async ({
+  page,
+  database,
+}, info) => {
+  await page.goto(database.url);
+  await page.getByRole("button", { name: "Stage in batch" }).click();
+  await expect(page.getByTestId("staged-count")).toHaveText("1");
+  const before = await snapshot(page, database.url);
+  const stops: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/lab?")) stops.push(r.postDataJSON().boundary);
+  });
+  await page.getByRole("button", { name: "Open crash lab" }).click();
+  await page.getByLabel("Workload").selectOption("leaf_split");
+  await expect(
+    page.getByLabel("Exact stop point").locator("option"),
+  ).toHaveCount(13);
+  await page.getByRole("button", { name: "Compare all 13 stops" }).click();
+  const table = page.getByRole("region", { name: "Crash comparison" });
+  await expect(table.getByRole("status")).toHaveText(
+    "Complete · 13/13 verified",
+    { timeout: 20000 },
+  );
+  expect(new Set(stops).size).toBe(13);
+  const rows = table.getByRole("button");
+  await expect(rows).toHaveCount(13);
+  for (let i = 0; i < 13; i++) {
+    await expect(rows.nth(i).locator("span").nth(1)).toHaveText(
+      i >= 6 ? "Yes" : "No",
+    );
+    await expect(rows.nth(i).locator("span").nth(2)).toHaveText(
+      i < 4 ? "Neither" : "Both",
+    );
+  }
+  await rows.nth(3).click();
+  await expect(page.locator(".lab-result h3")).toHaveText(
+    "No partial batch escaped.",
+  );
+  await rows.nth(4).click();
+  await expect(page.locator(".lab-result h3")).toHaveText(
+    "The whole batch survived.",
+  );
+  await expect(page.locator(".lab-result")).toContainText("FIRST SPLIT");
+  await page.locator(".lab-result details summary").click();
+  await expect(page.locator(".lab-result pre")).toContainText(
+    "after_commit_marker",
+  );
+  expect(await snapshot(page, database.url)).toEqual(before);
+  await captureReview(page, info, "compare-stops");
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await captureReview(page, info, "compare-stops-mobile");
+});
+
+test("a stopped comparison finishes the current worker and an invalid receipt fails visibly", async ({
+  page,
+  database,
+}) => {
+  await page.goto(database.url);
+  await page.getByRole("button", { name: "Open crash lab" }).click();
+  let proceed!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    proceed = resolve;
+  });
+  let calls = 0;
+  await page.route("**/api/lab?*", async (route) => {
+    calls++;
+    const response = await route.fetch();
+    if (calls === 1) {
+      await gate;
+      await route.fulfill({ response });
+      return;
+    }
+    const body = await response.json();
+    body.lab.process_terminated = false;
+    await route.fulfill({ response, json: body });
+  });
+  await page.getByRole("button", { name: "Compare all 13 stops" }).click();
+  await page.getByRole("button", { name: "Stop after this trial" }).click();
+  proceed();
+  await expect(page.locator(".sweep")).toContainText("Stopped · 1/13 verified");
+  expect(calls).toBe(1);
+  await page.getByLabel("Exact stop point").selectOption("after_wal_sync");
+  await page.getByRole("button", { name: "Run crash & recover" }).click();
+  await expect(page.getByRole("alert")).toContainText("worker did not confirm");
+  await expect(page.locator(".lab-result")).toHaveCount(0);
+  expect(calls).toBe(2);
+});
+
+test("trace a selected key from a leaf without touching a draft or staged writes", async ({
+  page,
+  database,
+}) => {
+  await page.goto(database.url);
+  await page.getByRole("button", { name: "Insert 64 sample records" }).click();
+  await expect(page.getByTestId("record-count")).toHaveText("64");
+  await page.getByRole("button", { name: "Stage in batch" }).click();
+  await expect(page.getByTestId("staged-count")).toHaveText("1");
+  const before = await snapshot(page, database.url);
+  const record = before.records[1];
+  expect(record.key).toHaveLength(64);
+  await page.getByLabel("Key", { exact: true }).fill("draft");
+  await page.getByLabel("Value", { exact: true }).fill("keep me");
+  await page.getByLabel("PAGE EXPLORER").selectOption("1");
+  await page.locator(".inspect-record").nth(1).click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const sent = page.waitForRequest((req) => req.url().includes("/api/get?"));
+  await page.getByRole("button", { name: "Trace GET", exact: true }).click();
+  expect((await sent).postDataJSON()).toEqual({ key: record.key });
+  await expect(
+    page.locator(".canvas-page[data-selected] .node-summary [data-match]"),
+  ).toHaveAttribute("title", record.key);
+  await expect(page.locator(".structure-selection")).toBeInViewport();
+  await expect(page.locator(".structure-viewport")).toBeFocused();
+  await expect(page.getByTestId("operation-headline")).toContainText("Found");
+  const after = await snapshot(page, database.url);
+  expect(after.staged).toEqual(before.staged);
+  expect(after.generation).toBe(before.generation);
+  expect(after.wal_bytes).toBe(before.wal_bytes);
+  expect(after.last_search_path).toEqual([before.root_page_id, 1]);
+  await expect(page.getByLabel("Key", { exact: true })).toHaveValue("draft");
+  await expect(page.getByLabel("Value", { exact: true })).toHaveValue(
+    "keep me",
+  );
+  await expect(
+    page.locator(".inspect-record[aria-pressed=true] strong"),
+  ).toHaveAttribute("title", record.key);
+  await page
+    .getByRole("button", { name: "Watch a page split" })
+    .first()
+    .click();
+  await expect(page.locator(".timeline-steps")).toBeVisible();
+  await page.locator(".timeline-steps button").first().click();
+  await page.locator(".inspect-record").first().click();
+  await expect(page.getByRole("button", { name: "Trace GET" })).toHaveCount(0);
 });

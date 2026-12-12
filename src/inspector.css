@@ -1,63 +1,40 @@
 .inspector {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 4px 0 4px 18px;
+  gap: 15px;
   min-width: 0;
 }
-
-.inspect-head {
+.inspector > * {
+  flex: none;
+}
+.inspect-head,
+.inspect-head h2 {
   display: flex;
   align-items: center;
+  gap: 9px;
+}
+.inspect-head {
   justify-content: space-between;
-  gap: 10px;
 }
-
 .inspect-head h2 {
-  margin-top: 3px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  font-size: 15px;
+  font-weight: 650;
+  scroll-margin-top: 20px;
 }
-
-.inspect-head h2 span {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.inspect-head h2 .icon {
   color: var(--ink-faint);
 }
-
-.inspect-origin {
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  padding: 3px 7px;
-  border-radius: var(--r-sm);
-  color: var(--ink-faint);
-  background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--line);
-  white-space: nowrap;
+.back-to-tree {
+  display: none;
 }
-
-.inspect-origin[data-mode="live"] {
-  color: var(--committed);
-  background: var(--committed-soft);
-  box-shadow: inset 0 0 0 1px var(--committed-line);
+@media (max-width: 1119px) {
+  .back-to-tree {
+    display: block;
+    color: var(--selected);
+    font-weight: 600;
+    min-height: 30px;
+  }
 }
-
-.inspect-origin[data-mode="replay"] {
-  color: var(--checkpointed);
-  background: var(--checkpointed-soft);
-  box-shadow: inset 0 0 0 1px var(--checkpointed-line);
-}
-
 /* ── page picker ────────────────────────────────────────────────────── */
 
 .inspect-picker {
@@ -95,21 +72,17 @@
 .page-map {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 11px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--bg-sunken);
+  gap: 6px;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
 }
-
 .page-map-head {
   display: flex;
-  justify-content: flex-end;
-  font-size: 9px;
-  letter-spacing: 0.1em;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
   color: var(--ink-faint);
 }
-
 .page-map svg {
   width: 100%;
   height: auto;
@@ -150,7 +123,7 @@
 }
 
 .page-map-foot {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-faint);
 }
 
@@ -167,7 +140,7 @@
   display: flex;
   gap: 12px;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 10px;
   color: var(--ink-faint);
 }
 
@@ -322,9 +295,9 @@
 
 .inspect-record {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 1px 10px;
-  padding: 7px 9px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  padding: 10px 9px;
   text-align: left;
   border-radius: var(--r-sm);
   border: 1px solid transparent;
@@ -345,8 +318,8 @@
 
 .inspect-record strong {
   font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 550;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -359,13 +332,23 @@
 }
 
 .inspect-record small {
-  font-size: 9px;
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 10.5px;
   color: var(--ink-ghost);
   white-space: nowrap;
   align-self: center;
 }
 
-.inspect-record span {
+.inspect-record strong span {
+  display: inline-block;
+  max-width: 2.5ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.inspect-record > span {
+  font-family: var(--mono);
   grid-column: 1 / -1;
   font-size: 11px;
   color: var(--ink-faint);
@@ -467,7 +450,7 @@
 
 .routing-table code {
   display: block;
-  max-width: 190px;
+  max-width: min(185px, 49vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -554,7 +537,7 @@
   padding: 6px 7px;
   border-radius: var(--r-sm);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--ink-faint);
   transition:
     background var(--quick) var(--ease),
@@ -739,7 +722,7 @@
 }
 
 .inspect-lineage {
-  padding: 0 14px;
+  padding: 0;
 }
 .inspect-lineage p {
   font-family: var(--mono);
@@ -769,15 +752,92 @@
   border-color: var(--selected);
 }
 .inspect-record-link {
-  margin: 0 14px;
-  padding: 8px;
+  margin: 0;
+  padding: 10px;
   background: var(--selected-soft);
   border-left: 2px solid var(--selected);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.inspect-record-link span {
+.inspect-record-link button:hover:not(:disabled) {
+  border-color: var(--selected);
+  color: var(--ink);
+}
+.inspect-record-link > span {
+  flex-basis: 100%;
   font-size: 10px;
   color: var(--ink-dim);
+}
+
+.inspect-facts {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.inspect-records {
+  gap: 4px;
+}
+.inspect-hex > summary {
+  font-size: 12px;
+  min-height: 30px;
+}
+.byte-diff {
+  font-size: 11px;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+}
+.byte-blocks {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+}
+.byte-blocks button {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 6px 0;
+}
+.byte-blocks button::before {
+  content: "";
+  display: block;
+  background: var(--line-strong);
+  height: 100%;
+  border-radius: 2px;
+}
+.byte-blocks button[data-different]::before {
+  background: var(--selected);
+}
+.byte-blocks button[aria-pressed="true"]::before,
+.byte-blocks button:hover::before {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.byte-change-note {
+  color: var(--ink-faint);
+  font: 12px var(--sans);
+}
+.hex-table td[data-different] {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  opacity: 1;
+}
+.hex-table td:not(.key-byte)[data-different] {
+  text-decoration-color: var(--selected);
+  color: var(--ink);
+}
+.byte-scroll {
+  scrollbar-width: auto;
+}
+.byte-source button {
+  font-size: 11px;
+}
+.byte-paging button {
+  min-width: 32px;
+  min-height: 32px;
+}
+@media (max-width: 1119px) and (min-width: 580px) {
+  .inspector .page-map svg {
+    max-height: 76px;
+    align-self: center;
+  }
 }

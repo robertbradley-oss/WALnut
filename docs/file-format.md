@@ -119,6 +119,8 @@ JSON `schema_version` is 3, `format_version` is 2, and `storage_format_version` 
 | `recovery_complete`                                              | Committed images replayed or trailing/obsolete data removed |
 | `commit_failed` / `checkpoint_failed`                            | I/O failed; reopen required                                 |
 
+A successful `checkpoint_complete` event can include `written_page_ids`. It lists each node page written in order, followed by metadata page 0. The engine attaches the list only after verification and WAL reset sync. A checkpoint without dirty nodes reports `[0]`. A repair checkpoint can rewrite every node. This list describes a single checkpoint, whereas `changed_pages` describes the most recent committed changes. Earlier recordings may lack the list. Its absence does not imply zero writes.
+
 The trace is optional and capped at 128 events. Snapshot frame descriptions are capped at the latest 32 transactions; counts still report the whole log. Snapshots include global tree generation, height/root/count/checksum, every node summary, last search path, changed-page IDs, split descriptions, staging, checkpoint generation, physical file sizes, and recovery details.
 
 `page_id` selects the local `records`, `bytes`, `page_kind`, `page_generation`, `used_bytes`, and `checksum`; internal/metadata pages have no leaf records. `checkpoint_bytes` can be null for a newly allocated page or invalid checkpoint. `staged_used_bytes` totals used node bytes in the candidate tree; it is not the selected page's occupancy. The bridge adds the database filename.

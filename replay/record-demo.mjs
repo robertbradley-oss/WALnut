@@ -15,7 +15,8 @@ const ffmpeg =
     readdirSync(browserRoot).find((name) => name.startsWith("ffmpeg-")),
     process.platform === "win32" ? "ffmpeg-win64.exe" : "ffmpeg-linux",
   );
-mkdirSync(resolve(root, "docs/media"), { recursive: true });
+const output = resolve(root, "docs/media/inspector");
+mkdirSync(output, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({
   viewport: { width: 1440, height: 1080 },
@@ -46,43 +47,41 @@ try {
       button.click();
     }, pattern.source);
 
-  // 0-3s  the masthead states what this is
+  // Follow a real batch into a new leaf and compare it with the original.
   await at(3);
-  await page.evaluate(() =>
-    window.scrollTo({
-      top: document.getElementById("workspace").offsetTop - 62,
-      behavior: "smooth",
-    }),
-  );
-  // 4-10s  one leaf fills, two puts wait in memory, the split commits
-  await at(4.5);
   await press(/^Step 2:/);
-  await at(7.5);
+  await at(5.5);
   await press(/^Step 3:/);
-  await at(9);
-  await page.screenshot({ path: resolve(root, "docs/media/walnut-demo.png") });
-  await at(11);
-  // 11-13s  the new right-hand leaf, inspected
-  await press(/^Inspect leaf page 2$/);
-  await at(13);
-  // 13-22s  an acknowledged commit, a terminated process, a recovered tree
+  await at(7.7);
+  await page.screenshot({ path: resolve(output, "split.png") });
+  await at(8.7);
+  await press(/^Compare steps/);
+  await at(10);
+  await page.screenshot({ path: resolve(output, "comparison.png") });
+  await at(12.4);
+  await press(/Moved/);
+
+  // Compare the acknowledged commit with the page images after recovery.
+  await at(14.5);
   await press(/A commit survives/);
   await press(/^Step 2:/);
-  await at(15);
+  await at(16.6);
   await press(/^Step 3:/);
-  await at(18.5);
+  await at(19);
   await press(/^Step 4:/);
-  await at(22);
-  // 22-27s  the log drains into the main file
+  await at(21);
+  await press(/^Compare steps/);
+  await at(24);
+  await page.keyboard.press("Escape");
   await press(/The file catches up/);
   await press(/^Step 2:/);
-  await at(24);
+  await at(26);
   await press(/^Step 3:/);
-  // 27-31s  the bytes behind all of it
-  await at(27);
+  await at(28.2);
   await page.locator(".inspect-hex > summary").click();
   await page.locator(".byte-view").scrollIntoViewIfNeeded();
-  await at(31);
+  await page.mouse.move(1, 1);
+  await at(32);
 } finally {
   await context.close();
   await browser.close();
@@ -104,10 +103,10 @@ execFileSync(
     "-b:v",
     "1800k",
     "-an",
-    resolve(root, "docs/media/walnut-demo.webm"),
+    resolve(root, "docs/media/inspector/walnut-demo.webm"),
   ],
   { cwd: root, windowsHide: true, stdio: "inherit" },
 );
 console.log(
-  "Recorded 30 seconds of the actual standalone UI to docs/media/walnut-demo.webm.",
+  "Recorded 30 seconds of the actual standalone UI to docs/media/inspector/walnut-demo.webm.",
 );

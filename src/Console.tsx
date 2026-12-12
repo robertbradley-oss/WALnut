@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type {
@@ -217,8 +218,8 @@ export function Console({
   const invalid = operation === "range" ? invalidRange : invalidKey;
   return (
     <section className="console" aria-labelledby={`${id}-heading`}>
-      <h2 className="kicker console-head" id={`${id}-heading`}>
-        Command
+      <h2 className="console-head" id={`${id}-heading`}>
+        <Icon name="terminal" size={18} /> Command
       </h2>
 
       <div className="console-ops" role="group" aria-label="Operation">
@@ -388,7 +389,11 @@ export function Console({
                 ? "Find this key"
                 : "Scan this range"}
           </span>
-          {working && <i aria-hidden="true">···</i>}
+          {working ? (
+            <i aria-hidden="true">···</i>
+          ) : (
+            <Icon name="arrow" size={16} />
+          )}
         </button>
         {operation === "put" && (
           <>
@@ -533,7 +538,7 @@ export function Console({
           title="Commit 64 deterministic records with 64-byte keys and 1,000-byte values"
           onClick={() => void execute("grow")}
         >
-          + 64 sample records
+          <Icon name="plus" size={16} /> Insert 64 sample records
         </button>
         <button
           type="button"
@@ -547,7 +552,21 @@ export function Console({
           disabled={working || waiting}
           onClick={() => void execute("reopen")}
         >
-          Close and reopen
+          <Icon name="reset" size={16} /> Close and reopen
+        </button>
+        <button
+          className="console-utility"
+          type="button"
+          onClick={() => {
+            const lab = document.getElementById(
+              "crash-lab",
+            ) as HTMLDetailsElement;
+            lab.open = true;
+            lab.querySelector("summary")?.focus();
+            lab.scrollIntoView({ block: "start" });
+          }}
+        >
+          <Icon name="activity" size={16} /> Open crash lab
         </button>
       </div>
     </section>

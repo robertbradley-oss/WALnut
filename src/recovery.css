@@ -1,8 +1,8 @@
 .recovery-lab {
   display: grid;
   grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
-  gap: var(--gap);
-  padding: 0 16px 16px;
+  gap: 24px;
+  padding: 0 0 20px;
   border-top: 1px solid var(--line);
   padding-top: 16px;
 }
@@ -151,7 +151,7 @@
 
 .lab-limit {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--ink-ghost);
 }
@@ -408,5 +408,117 @@
 @media (max-width: 520px) {
   .lab-scenarios {
     grid-template-columns: 1fr;
+  }
+}
+
+.lab-workload select {
+  min-width: 0;
+  width: 100%;
+  font-size: 12px;
+  min-height: 40px;
+}
+.trial-results {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.lab-sweep,
+.sweep header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lab-sweep {
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  min-height: 41px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.lab-sweep:enabled:hover {
+  color: var(--selected);
+  border-color: var(--selected);
+}
+.lab-sweep:disabled {
+  opacity: 0.5;
+}
+.sweep header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 4px 0 12px;
+}
+.sweep header span {
+  font: 12px var(--mono);
+  color: var(--ink-dim);
+}
+.sweep p {
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 10px 0;
+}
+.trial-table > * {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 0.6fr 0.8fr 0.65fr;
+  gap: 6px;
+  align-items: center;
+  min-height: 36px;
+  padding: 7px 10px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  font: 12px var(--mono);
+  text-align: left;
+  color: var(--ink-dim);
+}
+.trial-table > button span:first-child {
+  font: 600 13px var(--sans);
+}
+.trial-table > button:hover {
+  background: var(--bg-raised);
+}
+.trial-table > button[aria-pressed="true"] {
+  background: var(--selected-soft);
+  box-shadow: inset 2px 0 var(--selected);
+  color: var(--selected);
+}
+.trial-table [data-found="true"] {
+  color: var(--committed);
+}
+.trial-table [data-found="false"] {
+  color: var(--staged);
+}
+.trial-table .trial-head {
+  font-size: 11px;
+  color: var(--ink-ghost);
+}
+.lab-result pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .lab-scenarios {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lab-scenarios button {
+    font-size: 11px;
+    padding: 10px 5px;
+    gap: 5px;
+  }
+  .lab-scenarios button span {
+    display: none;
+  }
+  .trial-table > * {
+    font-size: 10px;
+    grid-template-columns: minmax(0, 1fr) 40px 53px 52px;
+    padding: 6px;
+    gap: 3px;
+  }
+  .trial-table .trial-head {
+    font-size: 10px;
+  }
+  .trial-table > button span:first-child {
+    font-size: 11px;
   }
 }

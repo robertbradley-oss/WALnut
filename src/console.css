@@ -2,31 +2,27 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px 18px 4px 0;
+  padding: 0;
   min-width: 0;
 }
 
 .console-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font: 650 15px var(--sans);
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+.console-head .icon {
   color: var(--ink-faint);
 }
-
-.console-head h2 {
-  margin-top: 3px;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.console-prompt {
-  font-size: 13px;
-  color: var(--ink-ghost);
-}
-
 /* ── operation tabs ─────────────────────────────────────────────────── */
 
 .console-ops {
   display: flex;
-  gap: 18px;
+  gap: 2px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -36,9 +32,8 @@
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  padding: 2px 0 8px;
+  padding: 9px 0 10px;
   margin-bottom: -1px;
-  flex: none;
   border-bottom: 1px solid transparent;
   transition:
     border-color var(--quick) var(--ease),
@@ -46,7 +41,7 @@
 }
 
 .console-ops button b {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
   color: var(--ink-faint);
@@ -87,8 +82,8 @@
   justify-content: space-between;
   gap: 8px;
   font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 550;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-faint);
@@ -106,11 +101,11 @@
 .console-form textarea {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r);
   background: var(--bg-sunken);
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--ink);
   resize: vertical;
   transition:
@@ -181,10 +176,10 @@
   padding: 11px 14px;
   border-radius: var(--r);
   border: 1px solid var(--selected-line);
-  background: var(--selected-soft);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--selected);
+  background: var(--selected);
+  font-size: 13.5px;
+  font-weight: 750;
+  color: #072325;
   transition:
     background var(--quick) var(--ease),
     border-color var(--quick) var(--ease),
@@ -198,7 +193,7 @@
 }
 
 .console-submit:hover:not(:disabled) {
-  background: var(--selected);
+  background: #9ff6fa;
   border-color: var(--selected);
   color: #04141a;
 }
@@ -366,6 +361,7 @@
 }
 
 .console-feedback p {
+  overflow-wrap: anywhere;
   font-size: 11.5px;
   line-height: 1.45;
 }
@@ -512,14 +508,18 @@
   align-items: flex-start;
   gap: 6px;
   margin-top: auto;
+  border-top: 1px solid var(--line);
   padding-top: 14px;
 }
 
 .console-utility {
-  padding: 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
   text-align: left;
-  font-family: var(--mono);
-  font-size: 11px;
+  font-weight: 600;
+  font-size: 12.5px;
   color: var(--ink-faint);
   transition: color var(--quick) var(--ease);
 }

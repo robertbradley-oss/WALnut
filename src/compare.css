@@ -1,0 +1,188 @@
+.compare-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  color: var(--ink-dim);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 38px;
+}
+.compare-trigger .icon:last-child {
+  margin-left: auto;
+}
+.compare-trigger:enabled:hover {
+  color: var(--selected);
+}
+.compare-trigger:disabled {
+  opacity: 0.5;
+}
+.lab-dialog.compare {
+  width: min(690px, 94vw);
+}
+.compare-body {
+  padding: 20px 24px 28px;
+}
+.compare-pickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.compare-pickers label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.compare-pickers select {
+  font: 600 13px var(--sans);
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-raised);
+  border-radius: var(--r);
+  min-width: 0;
+  width: 100%;
+  height: 40px;
+  color: var(--ink);
+  padding: 0 8px;
+}
+.compare h3 {
+  font-size: 17px;
+  margin-top: 24px;
+  margin-bottom: 7px;
+}
+.compare-stats {
+  color: var(--ink-dim);
+  font: 12px/1.55 var(--mono);
+}
+.comparison-warning {
+  font-size: 13px;
+  color: var(--failed);
+  margin-top: 12px;
+}
+.compare-head,
+.compare-row,
+.compare-record {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 11px 4px;
+}
+.compare .compare-head {
+  display: grid;
+  margin-top: 8px;
+  font-size: 10px;
+}
+.compare-row,
+.compare-record {
+  font: 12px var(--mono);
+  color: var(--ink-dim);
+}
+.compare-row small {
+  font: 12px var(--sans);
+  color: var(--ink-faint);
+}
+.compare-record span:first-child {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.compare-record {
+  grid-template-columns: 1.2fr 1fr 1fr;
+}
+.compare-row span:last-child,
+.compare-record span:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.compare-row:hover,
+.compare-record:hover {
+  background: var(--bg-raised);
+  color: var(--ink);
+}
+.compare [data-changed] {
+  color: var(--selected);
+}
+.compare-note {
+  margin-top: 10px;
+  line-height: 1.5;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+.diff-band {
+  display: flex;
+  gap: 2px;
+  width: 90%;
+  margin-top: 5px;
+}
+.diff-band i {
+  display: block;
+  height: 6px;
+  background: var(--line-strong);
+  flex: 1;
+}
+.diff-band i[data-active] {
+  background: var(--selected);
+}
+@media (max-width: 819px) {
+  .compare-trigger {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .compare-trigger .icon:last-child {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .compare-body {
+    padding: 16px;
+  }
+  .compare-pickers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .compare-head,
+  .compare-row,
+  .compare-record {
+    gap: 6px;
+    letter-spacing: 0;
+    padding-inline: 0;
+    grid-template-columns: 0.8fr 1.2fr 1fr;
+  }
+  .compare-row small {
+    display: block;
+    font-size: 10px;
+  }
+  .compare-record,
+  .compare-row {
+    font-size: 11px;
+  }
+  .compare-record {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .compare-record span:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 380px) {
+  .compare-trigger {
+    font-size: 11px;
+  }
+  .compare-trigger .icon {
+    display: none;
+  }
+}
+@media (min-width: 820px) {
+  .compare-trigger {
+    padding-block: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .compare-trigger .icon:first-child {
+    color: var(--selected);
+  }
+}

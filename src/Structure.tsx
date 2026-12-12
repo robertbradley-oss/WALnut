@@ -8,13 +8,17 @@ import {
   useState,
 } from "react";
 import type { CSSProperties, KeyboardEvent } from "react";
-import type { Snapshot, TreePage, WalFrame } from "./types";
+import { Icon } from "./Icon";
+import { shortKey, pageName, indexRecords } from "./pages";
+import type { CapturedPage, Snapshot, TreePage, WalFrame } from "./types";
 import "./structure.css";
 
 interface StructureProps {
   snapshot: Snapshot;
   selectedPageId: number;
-  onSelect: (id: number) => void;
+  onSelect: (id: number, key?: string) => void;
+  capturedPages?: CapturedPage[];
+  previousPages?: CapturedPage[];
   disabled?: boolean;
   mode: "live" | "replay";
   linkedFrame?: WalFrame;
@@ -41,33 +45,10 @@ interface Row {
   afterId: number | null;
 }
 
-const CARD_H_MIN = 118;
-const ROW_GAP = 44;
-const CARD_GAP = 20;
-const PAD = 24;
-
-const pageName = (id: number) => `P${String(id).padStart(3, "0")}`;
+const CARD_GAP = 24;
+const PAD = 20;
 const plural = (count: number, noun: string) =>
   `${noun}${count === 1 ? "" : "s"}`;
-
-/**
- * Shorten a key for a page card without losing what distinguishes it.
- *
- * Generated workloads pad keys to a fixed byte length, which buries the index
- * in a run of identical bytes. Collapsing runs first keeps that index visible;
- * anything still too long is trimmed from the middle. Every elision is marked
- * with an ellipsis, and the full key stays in the card's title and
- * accessible description.
- */
-function shortKey(key: string | null, limit = 22) {
-  if (key === null) return null;
-  const condensed = key.replace(/(.)\1{4,}/gu, "$1…");
-  const glyphs = Array.from(condensed);
-  if (glyphs.length <= limit) return condensed;
-  const head = Math.max(4, Math.ceil((limit - 1) * 0.6));
-  const tail = Math.max(3, limit - 1 - head);
-  return `${glyphs.slice(0, head).join("")}…${glyphs.slice(-tail).join("")}`;
-}
 
 function routeLabel(snapshot: Snapshot) {
   const event = [...snapshot.events]
@@ -98,6 +79,8 @@ export function Structure({
   snapshot,
   selectedPageId,
   onSelect,
+  capturedPages,
+  previousPages,
   disabled = false,
   mode,
   linkedFrame,
@@ -194,8 +177,17 @@ export function Structure({
     return chain;
   }, [focus?.id, parents, pages]);
 
-  const available = Math.max(260, width - PAD * 2);
-  const perRow = Math.max(2, Math.min(9, Math.floor(available / 166)));
+  const available = Math.max(260, width);
+  const small = available < 500;
+  const single = snapshot.tree_height === 1;
+  const dense = snapshot.tree_height > 2 || snapshot.page_count > 3;
+  const ROW_GAP = dense ? 38 : small ? 48 : 62;
+  const perRow = Math.max(2, Math.min(9, Math.floor((available - 80) / 178)));
+  const prior = useMemo(() => indexRecords(previousPages), [previousPages]);
+  const captured = useMemo(
+    () => new Map(capturedPages?.map((p) => [p.page_id, p.records])),
+    [capturedPages],
+  );
   const rows: Row[] = [];
   for (let level = snapshot.tree_height - 1; level >= 0; level--) {
     const all = levels.get(level) ?? [];
@@ -237,35 +229,48 @@ export function Structure({
 
   const widest = Math.max(1, ...rows.map((row) => row.pages.length));
   // Elision chips sit outside the card band, so reserve their gutters first.
-  const gutter = rows.some((row) => row.before > 0 || row.after > 0) ? 52 : 0;
-  const band = Math.max(200, available - Math.max(PAD, gutter) * 2);
-  // A shallow tree used to leave the stage almost empty on a wide screen.
-  // Fewer cards in the widest row means each card can claim more of it.
-  const cap = widest === 1 ? 430 : widest <= 2 ? 360 : widest <= 4 ? 306 : 268;
+  const gutter = rows.some((row) => row.before > 0 || row.after > 0)
+    ? 52
+    : small
+      ? 10
+      : 30;
+  const room = available - gutter * 2 - CARD_GAP * (widest - 1);
   const cardW = Math.max(
-    138,
-    Math.min(cap, (band - CARD_GAP * (widest - 1)) / widest),
+    130,
+    Math.min(
+      single ? 462 : widest === 2 ? 300 : 236,
+      Math.floor(room / widest),
+    ),
   );
-  const CARD_H = Math.max(CARD_H_MIN, Math.min(156, Math.round(cardW * 0.44)));
   const sceneW = Math.max(
     available,
-    widest * cardW + CARD_GAP * (widest - 1) + Math.max(PAD, gutter) * 2,
+    widest * cardW + CARD_GAP * (widest - 1) + 2 * gutter,
   );
   const placed: Placed[] = [];
+  const rowY: number[] = [];
+  let top = PAD;
   rows.forEach((row, index) => {
-    const span = row.pages.length * cardW + CARD_GAP * (row.pages.length - 1);
+    rowY.push(top);
+    const h = single
+      ? 216
+      : dense
+        ? 112
+        : row.level > 0
+          ? 112
+          : small
+            ? 144
+            : 158;
+    const w =
+      widest === 2 && index === 0 ? Math.min(300, sceneW - 2 * gutter) : cardW;
+    const span = row.pages.length * w + CARD_GAP * (row.pages.length - 1);
     const left = (sceneW - span) / 2;
-    row.pages.forEach((page, column) => {
-      placed.push({
-        page,
-        x: left + column * (cardW + CARD_GAP),
-        y: PAD + index * (CARD_H + ROW_GAP),
-        w: cardW,
-        h: CARD_H,
-      });
-    });
+    row.pages.forEach((page, column) =>
+      placed.push({ page, x: left + column * (w + CARD_GAP), y: top, w, h }),
+    );
+    top += h + ROW_GAP;
   });
-  const sceneH = PAD * 2 + rows.length * CARD_H + (rows.length - 1) * ROW_GAP;
+  const sceneH =
+    top - ROW_GAP + PAD + (single ? (snapshot.staged.length ? 80 : 50) : 0);
   const coordinates = new Map(placed.map((item) => [item.page.id, item]));
 
   const path = snapshot.last_search_path;
@@ -281,7 +286,7 @@ export function Structure({
   const affected = kinds.has("transaction_committed")
     ? changed
     : kinds.has("checkpoint_complete")
-      ? new Set(snapshot.pages.map((page) => page.id))
+      ? new Set(snapshot.events.at(-1)?.written_page_ids ?? [])
       : kinds.has("read_found") ||
           kinds.has("read_missing") ||
           kinds.has("range_read")
@@ -340,11 +345,38 @@ export function Structure({
   function card({ page, x, y, w, h }: Placed) {
     const isRoot = page.id === snapshot.root_page_id;
     const route = onPath.has(page.id);
-    const didSplit = split.has(page.id);
-    const didChange = changed.has(page.id);
+    const didSplit =
+      pulseAllowed && kinds.has("transaction_committed") && split.has(page.id);
+    const didChange =
+      pulseAllowed &&
+      kinds.has("transaction_committed") &&
+      changed.has(page.id);
     const isSelected = selectedPageId === page.id;
     const fill = page.used_bytes / snapshot.page_size;
-    const role = isRoot ? "ROOT" : page.kind === "internal" ? "BRANCH" : "LEAF";
+    const role = isRoot
+      ? single
+        ? "Root · leaf"
+        : "Root"
+      : page.kind === "internal"
+        ? "Branch"
+        : "Leaf";
+    const records =
+      captured.get(page.id) ??
+      (page.id === snapshot.page_id ? snapshot.records : undefined);
+    // On a compact leaf the selected key takes priority over the first key.
+    const match =
+      isSelected && selectedKey && records?.some((r) => r.key === selectedKey)
+        ? selectedKey
+        : null;
+    const summaryKey = match ?? page.first_key;
+    const limit = w < 185 ? 14 : Math.floor((w - 42) / 8);
+    const showRows =
+      page.kind === "leaf" &&
+      records !== undefined &&
+      records.length > 0 &&
+      records.length <= (single ? 4 : 3) &&
+      !dense;
+    const tag = didSplit ? "Split" : didChange ? "Write" : null;
     const unit = page.kind === "leaf" ? "record" : "separator";
     const description = [
       `${role} page ${page.id}, level ${page.level}`,
@@ -369,17 +401,20 @@ export function Structure({
           : []),
     ].join(". ");
     return (
-      <button
+      <div
         key={page.id}
-        type="button"
         className="canvas-page"
-        style={{ left: x, top: y, width: w, height: h } as CSSProperties}
-        onClick={() => select(page.id)}
-        disabled={disabled}
-        aria-label={`Inspect ${page.kind} page ${page.id}${isRoot ? ", root" : ""}`}
-        aria-pressed={isSelected}
-        aria-description={description}
-        title={description}
+        data-size={single ? "single" : dense ? "dense" : "normal"}
+        data-narrow={w < 205 || undefined}
+        style={
+          {
+            left: x,
+            top: y,
+            width: w,
+            height: h,
+            "--node-height": h + "px",
+          } as CSSProperties
+        }
         data-page-id={page.id}
         data-page-kind={page.kind}
         data-root={isRoot || undefined}
@@ -402,42 +437,110 @@ export function Structure({
               : "selected"
         }
       >
-        <span className="canvas-page-top">
-          <span className="canvas-page-role">{role}</span>
+        <button
+          className="page-hit"
+          type="button"
+          onClick={() => select(page.id)}
+          disabled={disabled}
+          aria-label={`Inspect ${page.kind} page ${page.id}${isRoot ? ", root" : ""}`}
+          aria-pressed={isSelected}
+          aria-description={description}
+          title={description}
+        />
+        <div className="canvas-page-top">
+          <Icon
+            name={page.kind === "leaf" ? "page" : "tree"}
+            size={single ? 20 : 16}
+          />
           <b className="num">{pageName(page.id)}</b>
-        </span>
-        <span className="canvas-page-body">
-          <span className="canvas-page-count num">
-            <strong>{page.count}</strong> {plural(page.count, unit)}
-          </span>
-          {page.first_key !== null && (
-            <span className="canvas-page-key" title={page.first_key}>
-              {shortKey(page.first_key, Math.max(12, Math.floor(cardW / 6.2)))}
-            </span>
+          <span>{role}</span>
+          {loudChange && tag && <small>{tag}</small>}
+        </div>
+        <div className="canvas-page-body">
+          {showRows ? (
+            records.map((record) => {
+              const before = prior.get(record.key);
+              const change =
+                previousPages && !before
+                  ? "New"
+                  : before && before.page !== page.id
+                    ? `← ${pageName(before.page)}`
+                    : null;
+              return (
+                <button
+                  className="node-key num"
+                  type="button"
+                  key={record.key}
+                  title={record.key}
+                  disabled={disabled}
+                  aria-label={`Inspect record ${record.key} on ${pageName(page.id)}`}
+                  aria-pressed={isSelected && selectedKey === record.key}
+                  onClick={() => {
+                    onSelect(page.id, record.key);
+                    if (window.matchMedia("(max-width:1119px)").matches)
+                      document.getElementById("inspect-title")?.focus();
+                  }}
+                >
+                  <span>{shortKey(record.key, limit)}</span>
+                  {change && w > 180 ? (
+                    <em>{change}</em>
+                  ) : w > 265 ? (
+                    <small>{record.length.toLocaleString()} B</small>
+                  ) : null}
+                </button>
+              );
+            })
+          ) : page.count === 0 ? (
+            <div className="node-empty">
+              <Icon name="page" size={25} />
+              Empty leaf
+            </div>
+          ) : (
+            <div className="node-summary">
+              <strong className="num">
+                {page.count} {plural(page.count, unit)}
+              </strong>
+              {summaryKey !== null && (
+                <span
+                  className="num"
+                  data-match={!!match || undefined}
+                  title={summaryKey}
+                >
+                  {shortKey(summaryKey, limit)}
+                </span>
+              )}
+              {single && !match && page.count > 1 && page.last_key !== null && (
+                <span className="num" title={page.last_key}>
+                  … {shortKey(page.last_key, limit)}
+                </span>
+              )}
+            </div>
           )}
-        </span>
-        <span className="canvas-page-fill">
-          <span
-            className="canvas-page-bar"
-            aria-hidden="true"
-            data-tight={fill > 0.82 || undefined}
-          >
-            <i style={{ width: `${Math.min(100, fill * 100)}%` }} />
+        </div>
+        <div className="canvas-page-fill">
+          <span className="canvas-page-bar" aria-hidden="true">
+            <i style={{ width: `${fill * 100}%` }} />
+            {showRows &&
+              records.slice(1).map((r) => (
+                <b
+                  key={r.offset}
+                  style={{
+                    left: `${(r.offset / snapshot.page_size) * 100}%`,
+                  }}
+                />
+              ))}
           </span>
           <span className="canvas-page-bytes num">
-            {page.used_bytes.toLocaleString()} B
-            {/* The bar already reads as a percentage, and the search path reads
-                as a cyan edge. Only a change small enough to follow is worth a
-                word of its own; a bulk insert touches every page and a badge on
-                every card would say nothing. */}
-            {loudChange && didSplit ? (
-              <b data-flag="split">SPLIT</b>
-            ) : loudChange && didChange ? (
-              <b data-flag="write">WRITE</b>
-            ) : null}
+            {showRows && w > 206 && (
+              <span>
+                {page.count} {plural(page.count, "record")}
+              </span>
+            )}
+            <span>{page.used_bytes.toLocaleString()} B</span>
+            <span>{Math.round(fill * 100)}%</span>
           </span>
-        </span>
-      </button>
+        </div>
+      </div>
     );
   }
 
@@ -445,9 +548,13 @@ export function Structure({
     <section className="structure" aria-labelledby={titleId} data-mode={mode}>
       <header className="structure-head">
         <h2 className="structure-title" id={titleId}>
-          B+ tree
+          <Icon name="tree" size={17} /> B+ tree
         </h2>
-        <nav className="structure-crumbs" aria-label="Tree ancestry">
+        <nav
+          className="structure-crumbs"
+          aria-label="Tree ancestry"
+          data-depth={lineage.length + 1}
+        >
           {[...lineage, ...(focus ? [focus] : [])].map((page, index) => (
             <span key={page.id}>
               {index > 0 && <i aria-hidden="true">/</i>}
@@ -463,6 +570,12 @@ export function Structure({
             </span>
           ))}
         </nav>
+        <button
+          className="jump-inspect"
+          onClick={() => document.getElementById("inspect-title")?.focus()}
+        >
+          Inspect <Icon name="down" size={13} />
+        </button>
         <div className="structure-zoom" aria-label="Tree view controls">
           <button
             type="button"
@@ -470,7 +583,7 @@ export function Structure({
             disabled={zoom <= 0.5}
             onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))}
           >
-            −
+            <Icon name="minus" size={16} />
           </button>
           <output aria-label="Tree zoom" className="num">
             {Math.round(zoom * 100)}%
@@ -481,10 +594,10 @@ export function Structure({
             disabled={zoom >= 1.75}
             onClick={() => setZoom((value) => Math.min(1.75, value + 0.25))}
           >
-            +
+            <Icon name="plus" size={16} />
           </button>
           <button type="button" className="structure-fit" onClick={fit}>
-            Fit
+            <Icon name="fit" size={14} /> Fit
           </button>
         </div>
       </header>
@@ -507,7 +620,7 @@ export function Structure({
             <>
               <strong>{pageName(selectedPageId)}</strong>
               <span title={selectedKey}>
-                Record {shortKey(selectedKey ?? null, 36)}
+                Record {shortKey(selectedKey ?? "", 36)}
               </span>
             </>
           )}
@@ -522,6 +635,12 @@ export function Structure({
         disabled={disabled}
         linked={linked}
         quietChange={!loudChange}
+        writes={
+          pulseAllowed && kinds.has("transaction_committed")
+            ? affected
+            : undefined
+        }
+        checkpoint={kinds.has("checkpoint_complete") ? affected : undefined}
       />
 
       <div
@@ -591,7 +710,7 @@ export function Structure({
             </svg>
             {placed.map(card)}
             {rows.map((row, index) => {
-              const y = PAD + index * (CARD_H + ROW_GAP) + CARD_H / 2 - 13;
+              const y = rowY[index] + 42;
               return (
                 <span key={`marks:${row.level}`}>
                   {row.before > 0 && row.beforeId !== null && (
@@ -625,45 +744,44 @@ export function Structure({
                 </span>
               );
             })}
-            {rows.map((row, index) => (
-              <span
-                key={`tag:${row.level}`}
-                className="structure-level-tag"
-                style={
-                  {
-                    top: PAD + index * (CARD_H + ROW_GAP) - 17,
-                  } as CSSProperties
-                }
-                aria-hidden="true"
-              >
-                {`${
-                  row.level === snapshot.tree_height - 1
-                    ? "ROOT"
-                    : row.level === 0
-                      ? "LEAVES"
-                      : `LEVEL ${row.level}`
-                } · ${(levels.get(row.level) ?? []).length}`}
-              </span>
-            ))}
-            {snapshot.tree_height === 1 && (
-              <p
-                className="structure-note"
-                style={{ top: PAD + CARD_H + 20 } as CSSProperties}
-              >
-                {snapshot.record_count === 0
-                  ? "One empty leaf. The first write lands here."
-                  : "One leaf holds every record."}
-                <span>
-                  A page splits when its encoded contents pass{" "}
-                  {snapshot.page_size.toLocaleString()} bytes.
-                </span>
-              </p>
-            )}
+            {single &&
+              (snapshot.staged.length ? (
+                <div
+                  className="structure-note node-pending"
+                  style={{ top: rowY[0] + 232 }}
+                >
+                  <b>
+                    <Icon name="memory" size={16} />
+                    Staged in memory · {
+                      snapshot.staged_page_count
+                    } candidate{" "}
+                    {plural(snapshot.staged_page_count ?? 0, "page")}
+                  </b>
+                  <span>
+                    {snapshot.staged
+                      .slice(0, 2)
+                      .map((item) => shortKey(item.key, 14))
+                      .join("  +  ")}
+                    {snapshot.staged.length > 2
+                      ? ` +${snapshot.staged.length - 2} more`
+                      : ""}
+                  </span>
+                </div>
+              ) : (
+                <p className="structure-note" style={{ top: rowY[0] + 234 }}>
+                  {snapshot.record_count === 0
+                    ? "Commit a key to place its first record here."
+                    : snapshot.record_count <= 4 && snapshot.page_id !== 0
+                      ? "Select a key to inspect its bytes."
+                      : "Select a page to see its records."}
+                </p>
+              ))}
           </div>
         </div>
       </div>
 
-      <div className="structure-route" hidden={path.length === 0}>
+      <div className="structure-route" hidden={path.length === 0 || single}>
+        <Icon name="route" size={16} />
         <span className="kicker">{routeLabel(snapshot)}</span>
         <div data-testid="search-path" title={path.map(pageName).join(" → ")}>
           {path.length ? (
@@ -720,6 +838,8 @@ function PageMap({
   disabled,
   linked,
   quietChange,
+  writes,
+  checkpoint,
 }: {
   snapshot: Snapshot;
   levels: Map<number, TreePage[]>;
@@ -728,15 +848,13 @@ function PageMap({
   disabled: boolean;
   linked: Set<number>;
   quietChange: boolean;
+  writes?: Set<number>;
+  checkpoint?: Set<number>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Selecting a live page disables the map while the engine answers, which
   // drops focus. Restore it once the new selection arrives and re-enables.
   const following = useRef(false);
-  const changed = useMemo(
-    () => new Set(snapshot.changed_pages),
-    [snapshot.session_id, snapshot.generation],
-  );
   const route = useMemo(
     () => new Set(snapshot.last_search_path),
     [snapshot.session_id, snapshot.last_search_path],
@@ -818,7 +936,11 @@ function PageMap({
                     bytes={page.used_bytes}
                     pageSize={snapshot.page_size}
                     selected={page.id === selectedPageId}
-                    changed={changed.has(page.id)}
+                    changed={!!writes?.has(page.id)}
+                    checkpointed={!!checkpoint?.has(page.id)}
+                    tabbable={
+                      page.id === (selectedPageId || snapshot.root_page_id)
+                    }
                     route={route.has(page.id)}
                     linked={linked.has(page.id)}
                     disabled={disabled}
@@ -846,6 +968,8 @@ const MapCell = memo(function MapCell({
   pageSize,
   selected,
   changed,
+  checkpointed,
+  tabbable,
   route,
   linked,
   disabled,
@@ -857,6 +981,8 @@ const MapCell = memo(function MapCell({
   pageSize: number;
   selected: boolean;
   changed: boolean;
+  checkpointed: boolean;
+  tabbable: boolean;
   route: boolean;
   linked: boolean;
   disabled: boolean;
@@ -867,15 +993,16 @@ const MapCell = memo(function MapCell({
       type="button"
       data-map-page={id}
       className="page-map-cell"
-      tabIndex={selected ? 0 : -1}
+      tabIndex={tabbable ? 0 : -1}
       disabled={disabled}
       data-selected={selected || undefined}
       data-write={changed || undefined}
+      data-checkpoint={checkpointed || undefined}
       data-route={route || undefined}
       data-log={linked || undefined}
       onClick={() => onSelect(id)}
-      aria-label={`Inspect ${kind} page ${id}, ${Math.round((bytes / pageSize) * 100)} percent full`}
-      title={`${pageName(id)} · ${bytes.toLocaleString()} B`}
+      aria-label={`Inspect ${kind} page ${id}, ${Math.round((bytes / pageSize) * 100)} percent full${checkpointed ? ", written at checkpoint" : ""}`}
+      title={`${pageName(id)} · ${bytes.toLocaleString()} B${checkpointed ? " · Written at checkpoint" : ""}`}
     >
       <i style={{ height: `${Math.max(8, (bytes / pageSize) * 100)}%` }} />
     </button>

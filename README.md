@@ -9,17 +9,19 @@
 
 Follow two writes through a B+ tree split, a committed write-ahead log, and recovery after process termination. WALnut is a Rust key/value database with a live inspector and a portable replay of real engine runs. Every page, log entry, and hex byte comes from the engine.
 
-[![A committed page split: the operation bar names the generation change and the new root, the B+ tree shows one leaf becoming two, and the durability rail shows the log holding one transaction the main file does not have](docs/media/walnut-demo.png?v=c53d653)](https://robertbradley-oss.github.io/WALnut/walnut-demo.webm?v=c53d653)
+[![A split moves one record from P001 to P002 and adds two new records. The log holds generation 2 while the main file holds generation 1.](docs/media/inspector/split.png)](docs/media/inspector/walnut-demo.webm)
 
-**[Explore the browser demo](https://robertbradley-oss.github.io/WALnut/?v=c53d653)** · [Watch the 30-second recording](https://robertbradley-oss.github.io/WALnut/walnut-demo.webm?v=c53d653) · [Engineering case study](docs/case-study.md) · [Measured performance](docs/performance.md)
+**[Watch the 30-second walkthrough](docs/media/inspector/walnut-demo.webm)** · [Build the offline demo](docs/replay.md) · [Engineering case study](docs/case-study.md) · [Measured performance](docs/performance.md)
 
-Every screen answers four questions: what operation you are looking at, what it changed, what is durable right now, and what you can inspect next.
+Start with **Watch a page split**. Pause at **Commit** and open **Compare steps**. One existing key moved to the new leaf. Choose it to see exactly where its bytes landed.
 
-![The live workbench after a point lookup: the page map, tree, search path, record list and byte layout all highlight the same key](docs/media/walnut-live.png?v=c53d653)
+In the live inspector, a **GET** highlights the path from the root to the leaf. The record list and byte layout follow the selection.
+
+![A live lookup for catalog/walnut follows a three-page route to the selected record and its byte range.](docs/media/inspector/live.png)
 
 ### Reading it
 
-Surfaces are neutral. Colour is the whole state vocabulary, and it follows the data from hot to at rest:
+The same colours follow each write through the inspector.
 
 | Colour    | Where the data is                                      |
 | --------- | ------------------------------------------------------ |
@@ -29,15 +31,13 @@ Surfaces are neutral. Colour is the whole state vocabulary, and it follows the d
 | **Cyan**  | The page, record or route you are inspecting.          |
 | **Red**   | A stopped process, a rejected command, a broken file.  |
 
-Selecting anything lights the same thing everywhere: the page map, the tree, the search route, the record list and the byte span in the page picture. A commit that changes a few pages is drawn loudly; one that rewrites most of the tree keeps a quiet edge marker instead, so the highlight always means something you can follow.
-
 ## Try it
 
-**Just explore:** [open the current browser demo](https://robertbradley-oss.github.io/WALnut/?v=c53d653). It includes the updated interface and three real engine recordings. The demo is recorded exploration; running the engine locally lets you write your own data.
+**Explore offline.** [Build the self-contained demo](docs/replay.md) and open `dist-demo/index.html`. You can compare any two steps in a recording without starting the server.
 
-**Explore offline:** [build the portable demo from the current source](docs/replay.md). The downloadable `walnut-0.1.0-demo.html` in the [v0.1.0 release](https://github.com/robertbradley-oss/WALnut/releases/tag/v0.1.0) is the original release snapshot and predates the latest UI changes.
+The [published demo](https://robertbradley-oss.github.io/WALnut/) and [v0.1.0 download](https://github.com/robertbradley-oss/WALnut/releases/tag/v0.1.0) are separate snapshots. Build from this checkout for the interface shown here.
 
-**Run the engine:** install **Node 24.19.0** and **Rust 1.98.1**, plus a native linker (MSVC Build Tools on Windows; a C toolchain on Linux).
+**Run the engine.** Install **Node 24.19.0**, **Rust 1.98.1** and a native linker such as MSVC Build Tools on Windows or a C toolchain on Linux.
 
 ```sh
 npm ci
@@ -63,9 +63,13 @@ Choose **Guided stories** in the live inspector and **Run story**, or choose a s
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | **A page splits**       | Two staged puts turn one leaf into two leaves and a root, committed together.                                        |
 | **A commit survives**   | A real child process is terminated after commit. A new engine restores the same five records and split from the WAL. |
-| **The file catches up** | Checkpoint copies committed pages into the main file; the WAL returns to its 64-byte header.                         |
+| **The file catches up** | A checkpoint copies changed pages to the main file. The WAL returns to its 64-byte header.                           |
 
-Use the timeline to step, play, pause, change speed, or reset. Select a tree page, then expand **Raw bytes** to compare its committed and checkpoint images. Recorded playback changes the view only; the live inspector accepts new operations through **Live database**.
+Step with the arrow keys or play and pause with Space while the workspace has focus. Open **Compare steps** at **Recover** to compare the acknowledged and reopened page images. The middle column tracks committed bytes. The right column tracks the main file independently.
+
+[![Comparing a staged batch and the committed split. The metadata and original leaf changed, two pages were added, and the main file is unchanged.](docs/media/inspector/comparison.png)](docs/replay.md)
+
+In **Live database**, choose **Open crash lab** → **Compare all 13 stops** to run the same write on 13 separate disposable databases. Select a row to see whether commit returned, what recovery replayed, and which records survived. The [inspector guide](docs/usage.md) explains how to read the results.
 
 ## Under the hood
 

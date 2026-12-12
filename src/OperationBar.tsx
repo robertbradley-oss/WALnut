@@ -1,3 +1,4 @@
+import { pageName, shortKey } from "./pages";
 import type { ReactNode } from "react";
 import type { EngineEvent, Snapshot, StoryFrame } from "./types";
 import "./operation.css";
@@ -6,13 +7,13 @@ export type Tone =
   "neutral" | "staged" | "committed" | "checkpointed" | "failed";
 
 export interface Operation {
-  /** Short engine-language name for the command, shown as a code chip. */
+  /** Engine command shown in the operation details. */
   command: string;
   /** One sentence naming the result and what it changed. */
   headline: string;
   tone: Tone;
   facts: { label: string; value: string; tone?: Tone }[];
-  /** Verbatim engine detail for the operation's decisive event. */
+  /** Engine detail for the operation or recorded step. */
   evidence?: string;
   changes?: { label: string; value: string }[];
 }
@@ -50,7 +51,6 @@ export function withChanges(
   };
 }
 
-const pageName = (id: number) => `P${String(id).padStart(3, "0")}`;
 const list = (items: string[]) =>
   items.length <= 1
     ? (items[0] ?? "")
@@ -64,13 +64,7 @@ const quantity = (count: number, noun: string) =>
  * value still reads as one literal key.
  */
 function keyLabel(key: string, limit = 30) {
-  const condensed = key.replace(/(.)\1{4,}/gu, "$1…");
-  const glyphs = Array.from(condensed);
-  const shown =
-    glyphs.length <= limit
-      ? condensed
-      : `${glyphs.slice(0, limit - 9).join("")}…${glyphs.slice(-8).join("")}`;
-  return JSON.stringify(shown);
+  return JSON.stringify(shortKey(key, limit));
 }
 
 /** Events carry an operation number; one command is one group. */
@@ -171,11 +165,20 @@ export function describeOperation(snapshot: Snapshot): Operation {
   }
 
   if (has("checkpoint_complete")) {
+    const receipt = find("checkpoint_complete")!;
     return {
       command: "checkpoint",
       headline: `Generation ${snapshot.generation} is now in the main file. The log is back to its ${snapshot.wal_header_bytes}-byte identity header.`,
       tone: "checkpointed",
       facts: [
+        ...(receipt.written_page_ids
+          ? [
+              {
+                label: "Node pages written",
+                value: String(receipt.written_page_ids.length - 1),
+              },
+            ]
+          : []),
         {
           label: "Main file",
           value: `gen ${snapshot.checkpoint_generation}`,
@@ -255,7 +258,12 @@ export function describeOperation(snapshot: Snapshot): Operation {
           label: "Route",
           value: snapshot.last_search_path.map(pageName).join(" → ") || "—",
         },
-        { label: "Leaves", value: String(snapshot.page_count) },
+        {
+          label: "Leaves",
+          value: String(
+            snapshot.pages.filter((page) => page.kind === "leaf").length,
+          ),
+        },
         durability,
       ],
       evidence: "Ordered reads follow leaf links after one descent.",
@@ -336,15 +344,20 @@ export function OperationBar({
   badgeNote,
   notice,
   children,
+  metrics,
+  name,
+  hint,
 }: {
   operation: Operation;
-  /** "Current operation" when live, "Current story step" during playback. */
   label: string;
   badge: string;
   badgeTone: Tone;
   badgeNote: string;
   notice?: ReactNode;
   children?: ReactNode;
+  metrics: ReactNode;
+  name: string;
+  hint?: string;
 }) {
   return (
     <section
@@ -354,51 +367,73 @@ export function OperationBar({
       aria-label={label}
       aria-live="polite"
     >
-      <div className="operation-badge" data-tone={badgeTone}>
-        <span className="operation-badge-dot" aria-hidden="true" />
-        <div>
-          <strong>{badge}</strong>
-          <small>{badgeNote}</small>
-        </div>
-      </div>
       <div className="operation-main">
-        <div className="operation-line">
-          <code className="operation-command">{operation.command}</code>
-          <h2 data-testid="operation-headline">{operation.headline}</h2>
+        <div className="operation-meta">
+          <strong className="operation-badge" data-tone={badgeTone}>
+            {badge}
+          </strong>
+          <span className="operation-identity" title={name}>
+            {name}
+          </span>
+          <span className="operation-step">{badgeNote}</span>
         </div>
-        {operation.changes && (
-          <div
-            className="operation-changes"
-            aria-label="Changes since previous operation"
-          >
-            {operation.changes.map((change) => (
-              <span key={change.label}>
-                {change.label} <b>{change.value}</b>
-              </span>
-            ))}
-          </div>
-        )}
-        {/* The change line above answers "what changed"; the engine's own
-            sentence and the per-operation counters are the next layer down. */}
-        {(operation.evidence || operation.facts.length > 0) && (
+        <h1 data-testid="operation-headline">{operation.headline}</h1>
+        {hint && <p className="operation-hint">{hint}</p>}
+        {notice}
+        <div className="operation-line">
+          {operation.changes && (
+            <div
+              className="operation-changes"
+              aria-label="Changes since previous operation"
+            >
+              {operation.changes.map((change) => (
+                <span key={change.label}>
+                  {change.label} <b>{change.value}</b>
+                </span>
+              ))}
+            </div>
+          )}
           <details className="operation-evidence">
             <summary>Operation details</summary>
-            {operation.evidence && <p>{operation.evidence}</p>}
-            <dl className="operation-facts">
-              {operation.facts.map((fact) => (
-                <div key={fact.label} data-tone={fact.tone}>
-                  <dt>{fact.label}</dt>
-                  <dd className="num" title={fact.value}>
-                    {fact.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <div>
+              <code>{operation.command}</code>
+              {operation.evidence && <p>{operation.evidence}</p>}
+              <dl className="operation-facts">
+                {operation.facts.map((fact) => (
+                  <div key={fact.label} data-tone={fact.tone}>
+                    <dt>{fact.label}</dt>
+                    <dd className="num">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </details>
-        )}
-        {notice}
+        </div>
       </div>
-      {children && <div className="operation-next">{children}</div>}
+      <div className="operation-side">
+        {metrics}
+        {children && <div className="operation-next">{children}</div>}
+      </div>
     </section>
   );
+}
+
+export function storyHint(frame: StoryFrame) {
+  const s = frame.capture.snapshot;
+  switch (frame.kind) {
+    case "baseline":
+      return `${pageName(s.page_id)} has ${(s.page_size - s.used_bytes).toLocaleString()} bytes free. The next two writes will need more room.`;
+    case "staged":
+      return `The writes are in memory. Reads still see ${s.record_count} records until the batch commits.`;
+    case "committed":
+      return `The log holds both new records and the new root. The main file is still at generation ${s.checkpoint_generation}.`;
+    case "recovered":
+      return `The engine replayed the log. Compare this step with the commit to check every recovered byte.`;
+    case "checkpointed":
+      return `The file now holds generation ${s.generation}. Only the ${s.wal_bytes}-byte log header remains.`;
+    case "reopened":
+      return `All ${s.record_count} records came from the main file. Recovery needed no log transactions.`;
+    case "lookup":
+      return `The engine followed ${s.last_search_path.map(pageName).join(" → ")} to read the last key.`;
+  }
 }

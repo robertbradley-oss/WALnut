@@ -23,6 +23,12 @@ Frames contain verified snapshots and every page's captured committed/checkpoint
 
 The export changes only the machine-specific database paths to recording-relative labels. Run IDs, session IDs, worker receipts, workload, page bytes, and events stay intact. Raw local source files remain under the printed `work/replay-export-*` directory.
 
+## Compare two steps
+
+Choose **Compare steps** in the playback controls. Pick a start and an end to compare the same page ID across captures. Each mark covers a 256-byte block of the committed page. The main-file column compares checkpoint images separately. When both steps lack a checkpoint image, the main-file column reads **No image**. Selecting a record takes you to its location at the later step.
+
+In **A commit survives**, select **Recover** (step 4), then open **Compare steps**. The default comparison uses the acknowledged commit and the reopened engine. Four 4,096-byte pages match, including metadata. The stopped step reuses the last pre-termination capture and cannot establish what survived.
+
 ## Source identity and integrity
 
 The embedded bundle and `manifest.json` identify the package version, Git revision, dirty-source flag, capture time, platform, and engine executable SHA256. The manifest records each export file's length and SHA256. Capture IDs, process IDs, and times vary between runs; reproduction means the same validated operations and outcomes, not identical output bytes.
@@ -33,11 +39,8 @@ The embedded bundle and `manifest.json` identify the package version, Git revisi
 
 ## Media
 
-`npm run record:demo` records the actual standalone UI and trims it to 30 seconds. It uses the Chromium/FFmpeg installation from `npm run browser:install`; `FFMPEG` can select a compatible executable. Outputs are `docs/media/walnut-demo.webm` and the PNG poster. The recording shows staging/split, process termination/recovery, checkpoint, and byte inspection. It contains no synthetic state or added animation frames.
+`npm run record:demo` records the standalone viewer in Chromium, then trims the recording to 30 seconds. It uses the Chromium and FFmpeg installation from `npm run browser:install`. Set `FFMPEG` to select a compatible executable.
 
-The shared viewer styles also serve the live inspector. Phase 6 corrected the tablet inspector's grid sizing so long stored values cannot expand the outer page width.
+The [walkthrough](media/inspector/walnut-demo.webm) follows the split, a moved key, process termination, recovery, checkpoint and byte inspection. The command writes `walnut-demo.webm`, `split.png` and `comparison.png` under `docs/media/inspector/`. Earlier media remain in `docs/media/`.
 
-The export also copies the committed walkthrough video to `dist-demo/walnut-demo.webm`
-and includes its hash in the manifest. The hosted README links to that file so a
-browser can play it directly. Regenerate the video with `npm run record:demo`, then
-commit the refreshed media and run `npm run build:demo` before release packaging.
+After refreshing the video, run `npm run build:demo` again to copy it to `dist-demo/walnut-demo.webm` and include its hash in the manifest. The HTML file works independently of the video.

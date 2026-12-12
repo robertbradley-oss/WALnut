@@ -292,3 +292,110 @@ test("damaged and unsupported embedded recordings fail visibly without network f
   }
   expect(requests).toEqual([]);
 });
+
+test("compare images, trace a moved key and jump to changed checkpoint bytes offline", async ({
+  page,
+  context,
+}, info) => {
+  await context.setOffline(true);
+  const frames = bundle.stories.find((s) => s.scenario === "split")!.frames;
+  await page.goto(pathToFileURL(file).href);
+  const compare = page.getByRole("button", { name: "Compare steps" });
+  await compare.click();
+  const dialog = page.getByRole("dialog", { name: "Compare steps" });
+  await expect(dialog.getByLabel("From step")).toHaveValue("0");
+  await expect(dialog.getByLabel("To step")).toHaveValue("2");
+  const first = frames[0].capture.pages[1],
+    after = frames[2].capture.pages[1];
+  const differences = after.bytes.filter((b, i) => b !== first.bytes[i]).length;
+  await expect(dialog.locator(".compare-row").nth(1)).toContainText(
+    `${differences.toLocaleString("en-US")} B differ`,
+  );
+  await expect(
+    dialog.locator(".compare-record").filter({ hasText: "Added" }),
+  ).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath("comparison.png") });
+  await dialog.locator(".compare-record").filter({ hasText: "Moved" }).click();
+  await expect(page.getByLabel("PAGE EXPLORER")).toHaveValue("2");
+  await expect(
+    page.locator(".inspect-record[aria-pressed=true] strong"),
+  ).toHaveText(first.records[2].key);
+  await expect(page.locator("#inspect-title")).toBeFocused();
+  await page.locator(".inspect-hex summary").click();
+  await expect(page.locator(".byte-diff")).toContainText("no checkpoint image");
+  await page.getByLabel("PAGE EXPLORER").selectOption("1");
+  await expect(page.locator(".byte-diff")).toContainText(
+    `${differences.toLocaleString("en-US")} bytes differ`,
+  );
+  const blocks = page.locator(".byte-blocks button");
+  await expect(blocks).toHaveCount(16);
+  for (let i = 0; i < 16; i++) {
+    const count = after.bytes
+      .slice(i * 256, (i + 1) * 256)
+      .filter((b, j) => b !== first.bytes[i * 256 + j]).length;
+    await blocks.nth(i).click();
+    await expect(page.locator(".hex-table td[data-different]")).toHaveCount(
+      count,
+    );
+  }
+  await page.getByRole("button", { name: /^Checkpoint page ·/ }).click();
+  await expect(
+    page.locator(".byte-blocks button[aria-pressed=true]"),
+  ).toHaveAttribute("aria-label", /^Bytes 3840/);
+  await page.getByRole("button", { name: /02 A commit survives/ }).click();
+  await page.getByRole("button", { name: /^Step 4:/ }).click();
+  await compare.click();
+  await expect(dialog.getByLabel("From step")).toHaveValue("1");
+  await expect(dialog.getByRole("status")).toHaveText(
+    "All 16,384 committed bytes match",
+  );
+  await dialog.getByLabel("From step").selectOption("2");
+  await expect(dialog).toContainText("last capture before termination");
+  await page.keyboard.press("Escape");
+  await expect(compare).toBeFocused();
+  await page.getByRole("button", { name: /03 The file catches up/ }).click();
+  await page.getByRole("button", { name: /^Step 3:/ }).click();
+  await compare.click();
+  await expect(dialog.getByRole("status")).toContainText(
+    "16,384 committed bytes match",
+  );
+  await expect(dialog.locator(".compare-row").nth(1)).toContainText(
+    `${differences.toLocaleString("en-US")} B differ`,
+  );
+});
+
+test("the transport stays in reach and keyboard shortcuts leave native controls alone", async ({
+  page,
+}) => {
+  await page.goto(pathToFileURL(file).href);
+  for (const width of [
+    320, 375, 580, 581, 819, 820, 940, 1119, 1120, 1440, 1920,
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(page.locator(".timeline-play")).toBeInViewport();
+    await expect(page.locator(".canvas-page")).toBeInViewport();
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
+  }
+  await page.locator("#workspace").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".player-state")).toContainText("2/4");
+  await page.getByLabel("Speed", { exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".player-state")).toContainText("2/4");
+  await page.locator("#workspace").focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".player-state")).toContainText("PLAYING");
+  await page.getByRole("button", { name: "Inspector guide" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".player-state")).toContainText("PAUSED · 2/4");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".player-state")).toContainText("1/4");
+  await page.locator(".node-key").first().click();
+  await expect(page.getByLabel("Selected record bytes")).toBeVisible();
+});

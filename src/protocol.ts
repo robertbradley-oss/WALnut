@@ -1,4 +1,11 @@
-import type { CapturedPage, RecordedStory, Snapshot, TreePage } from "./types";
+import { boundaries } from "./boundaries";
+import type {
+  LabResult,
+  CapturedPage,
+  RecordedStory,
+  Snapshot,
+  TreePage,
+} from "./types";
 
 const PAGE_SIZE = 4096;
 const HEADER_SIZE = 64;
@@ -515,6 +522,20 @@ export function validateSnapshot(input: unknown): Snapshot {
     integer(event.generation, "event generation", 0, generation);
     text(event.kind, "event kind", 128, false);
     text(event.detail, "event detail", 4096);
+    if (event.written_page_ids !== undefined) {
+      const written = array(
+        event.written_page_ids,
+        "checkpoint writes",
+        PAGE_LIMIT + 1,
+      );
+      ids(written, "checkpoint writes", PAGE_LIMIT + 1, true);
+      assertProtocol(
+        event.kind === "checkpoint_complete" &&
+          written.at(-1) === 0 &&
+          new Set(written).size === written.length,
+        "invalid checkpoint write list",
+      );
+    }
     if (event.key !== null) text(event.key, "event key", 64);
     if (event.page_id !== null) integer(event.page_id, "event page", 0, count);
     if (event.related_page !== null)
@@ -639,4 +660,94 @@ export function validateStory(input: unknown): RecordedStory {
       "a non-crash story contains worker termination evidence",
     );
   return value as unknown as RecordedStory;
+}
+
+/** Only display a recovery receipt when it belongs to this worker request and
+ * its claims agree with both the attempted writes and the reopened tree. */
+export function validateLabResult(
+  input: unknown,
+  boundary: string,
+  workload: string,
+): LabResult {
+  const lab = object(input, "crash lab receipt");
+  const snapshot = validateSnapshot(lab.snapshot);
+  const baseline = object(lab.baseline, "baseline");
+  const count = workload === "root_split" ? 116 : 3;
+  const paused = text(lab.paused_at, "pause point", 128, false);
+  const first = boundary === "after_checkpoint_page:first";
+  const pageId = Number(paused.split(":")[1]);
+  assertProtocol(
+    lab.boundary === boundary &&
+      lab.scenario === workload &&
+      lab.process_terminated === true &&
+      lab.failure_model === "process_termination" &&
+      (first
+        ? /^after_checkpoint_page:[1-9]\d*$/.test(paused) &&
+          snapshot.pages[pageId - 1]?.generation === snapshot.generation
+        : paused === boundary),
+    "worker did not confirm the requested pause point",
+  );
+  text(lab.run_id, "run ID", 256, false);
+  text(lab.database_path, "lab path", 32768, false);
+  text(lab.process_exit, "process exit", 512, false);
+  integer(lab.process_id, "worker process ID", 1);
+  const stop = boundaries.findIndex((p) => p.boundary === boundary);
+  const acknowledged = boundaries.findIndex(
+    (p) => p.boundary === "after_commit_return",
+  );
+  assertProtocol(
+    stop >= 0 && lab.commit_returned === stop >= acknowledged,
+    "commit acknowledgment disagrees with stop point",
+  );
+  for (const field of [
+    "page_count",
+    "root_page_id",
+    "tree_height",
+    "generation",
+  ])
+    integer(baseline[field], "baseline " + field, 1);
+  const recovered = lab.outcome === "batch_recovered";
+  const attempts = array(lab.attempted, "attempted writes", 2);
+  assertProtocol(
+    baseline.record_count === count &&
+      attempts.length === 2 &&
+      (recovered || lab.outcome === "batch_absent") &&
+      (!lab.commit_returned || recovered) &&
+      lab.verified_records === snapshot.record_count &&
+      snapshot.record_count === count + (recovered ? 2 : 0),
+    "recovery record counts disagree",
+  );
+  const keys = new Set<string>();
+  for (const input of attempts) {
+    const item = object(input, "attempted record");
+    keys.add(key(item.key, "attempted key"));
+    assertProtocol(
+      item.found === recovered,
+      "recovery outcome disagrees with attempted records",
+    );
+    if (recovered) {
+      const page = integer(
+        item.page_id,
+        "recovered page",
+        1,
+        snapshot.page_count,
+      );
+      assertProtocol(
+        snapshot.pages[page - 1].kind === "leaf" && item.value_bytes === 1000,
+        "invalid recovered record",
+      );
+    } else
+      assertProtocol(
+        item.page_id === null && item.value_bytes === null,
+        "missing record has a location",
+      );
+  }
+  assertProtocol(
+    keys.size === 2 &&
+      [count, count + 1].every((i) =>
+        keys.has(`item/${String(i).padStart(5, "0")}/${"k".repeat(53)}`),
+      ),
+    "unexpected recovery keys",
+  );
+  return lab as unknown as LabResult;
 }

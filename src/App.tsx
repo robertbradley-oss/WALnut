@@ -12,18 +12,21 @@ import { Structure } from "./Structure";
 import { Inspector } from "./Inspector";
 import { DurabilityRail } from "./DurabilityRail";
 import { RecoveryLab } from "./RecoveryLab";
-import { Experiments } from "./Experiments";
+import { Experiments, StorySource } from "./Experiments";
 import { RecordedTimeline, EventTimeline } from "./Timeline";
 import {
   OperationBar,
+  storyHint,
   describeFrame,
   describeOperation,
   withChanges,
   type Operation,
 } from "./OperationBar";
 import { operationId, useLogSelection } from "./inspection";
-import { Brand, brandMark } from "./Brand";
-import { validateSnapshot, validateStory } from "./protocol";
+import { Header, Metrics } from "./Workspace";
+import { Icon } from "./Icon";
+import { brandMark } from "./Brand";
+import { validateLabResult, validateSnapshot, validateStory } from "./protocol";
 import { timed } from "./timing";
 import "./lab.css";
 import "./recovery.css";
@@ -76,9 +79,6 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : "The command could not complete.";
-const pad = (value?: number) =>
-  value == null ? "—" : String(value).padStart(2, "0");
-
 const waitingOperation: Operation = {
   command: "connect",
   headline: "Waiting for the engine.",
@@ -119,7 +119,6 @@ export default function App() {
   const [recordedPage, setRecordedPage] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [labResult, setLabResult] = useState<LabResult | null>(null);
   const [labError, setLabError] = useState("");
   const [labRunning, setLabRunning] = useState(false);
   const livePage = useRef(1);
@@ -280,9 +279,18 @@ export default function App() {
     }
   };
 
-  const globalCommand = async (kind: LiveCommand) => {
+  const globalCommand = async (kind: LiveCommand, body?: unknown) => {
     try {
-      await execute(kind);
+      const response = await execute(kind, body);
+      if (kind === "get" && response) {
+        requestAnimationFrame(() => {
+          const tree = document.querySelector<HTMLElement>(
+            "#tree-stage .structure-viewport",
+          );
+          tree?.focus({ preventScroll: true });
+          tree?.closest(".structure")?.scrollIntoView({ block: "nearest" });
+        });
+      }
     } catch (error) {
       noteUnavailable(error);
       setCommandError(message(error));
@@ -393,26 +401,35 @@ export default function App() {
     document.getElementById("workspace")?.scrollIntoView({ block: "start" });
   };
 
-  const runLab = async (boundary: string, labScenario: string) => {
+  const runLab = async (
+    points: string[],
+    scenario: string,
+    acceptReceipt: (receipt: LabResult) => void,
+    signal: AbortSignal,
+  ) => {
     if (busyRef.current || !available) return;
     begin();
     setLabRunning(true);
     setLabError("");
-    try {
-      const response = await request<CommandResponse>(
-        `lab?page=${livePage.current}`,
-        { boundary, scenario: labScenario },
-      );
-      if (response.lab) validateSnapshot(response.lab.snapshot);
-      accept(response.snapshot);
-      setLabResult(response.lab ?? null);
-    } catch (error) {
-      noteUnavailable(error);
-      setLabError(message(error));
-    } finally {
-      finish();
-      setLabRunning(false);
+    // Stop between trials. An in-flight worker must finish and be reaped.
+    for (const boundary of points) {
+      if (signal.aborted) break;
+      try {
+        const response = await request<CommandResponse>(
+          `lab?page=${livePage.current}`,
+          { boundary, scenario },
+        );
+        const receipt = validateLabResult(response.lab, boundary, scenario);
+        accept(response.snapshot);
+        acceptReceipt(receipt);
+      } catch (error) {
+        noteUnavailable(error);
+        setLabError(`Stopped at ${boundary}. ${message(error)}`);
+        break;
+      }
     }
+    finish();
+    setLabRunning(false);
   };
 
   const frame = story?.frames[index];
@@ -427,7 +444,7 @@ export default function App() {
         : null;
   const snapshotDisabled = busy || (mode === "live" && !available);
   const recorded = mode === "replay";
-  const stopped = frame?.kind === "crashed";
+  const stopped = recorded && frame?.kind === "crashed";
   const { frame: selectedLog, selectFrame: selectLogFrame } = useLogSelection(
     snapshot,
     recorded
@@ -462,106 +479,42 @@ export default function App() {
         Skip to workspace
       </a>
 
-      <header className="lab-header">
-        <Brand href="/" label="WALnut home" />
-        <span className="lab-tagline">A database with its internals open.</span>
-        <div className="lab-status-chip">
+      <Header
+        watchSplit={watchSplit}
+        disabled={busy || !available}
+        running={storyRunning}
+        status={
+          connected
+            ? lagging
+              ? "Engine delayed"
+              : "Engine connected"
+            : connectionError
+              ? "Engine offline"
+              : "Connecting to engine…"
+        }
+        connected={available}
+        onHelp={() => setPlaying(false)}
+      >
+        <div className="lab-modes" role="group" aria-label="Workspace mode">
           <button
-            className="watch-split"
-            disabled={busy || !available}
-            onClick={watchSplit}
-            title="Play a captured engine run in its own disposable database"
+            aria-pressed={mode === "live"}
+            disabled={busy}
+            onClick={() => switchMode("live")}
           >
-            {storyRunning ? "Capturing…" : "Watch a page split"}{" "}
-            <span aria-hidden="true">↗</span>
+            <Icon name="database" size={16} />
+            Live database
           </button>
-          <span className={available ? "is-connected" : ""} role="status">
-            {connected
-              ? lagging
-                ? "Engine delayed"
-                : "Engine connected"
-              : connectionError
-                ? "Engine offline"
-                : "Connecting to engine…"}
-          </span>
-          <span className="lab-stack">RUST · B+ TREE · WAL</span>
-        </div>
-      </header>
-
-      <main id="workspace">
-        <div className="lab-strip">
-          <div className="lab-modes" role="group" aria-label="Workspace mode">
-            <button
-              aria-pressed={mode === "live"}
-              disabled={busy}
-              onClick={() => switchMode("live")}
-            >
-              Live database
-            </button>
-            <button
-              aria-pressed={mode === "replay"}
-              disabled={busy}
-              onClick={() => switchMode("replay")}
-            >
-              Guided stories <em>03</em>
-            </button>
-          </div>
-          <div className="lab-identity">
-            <strong title={snapshot?.database_name}>
-              {mode === "live"
-                ? (live?.database_name ?? "Waiting for engine")
-                : (story?.title ?? "Choose an experiment")}
-            </strong>
-            <small>
-              {mode === "live"
-                ? "Owned by one engine process · serialized commands"
-                : story
-                  ? `Recorded run ${story.run_id.slice(0, 12)}`
-                  : "Captured engine runs · read only"}
-            </small>
-          </div>
-          <dl
-            className="lab-metrics"
-            aria-label={
-              mode === "live"
-                ? "Live database statistics"
-                : "Recorded frame statistics"
-            }
+          <button
+            aria-pressed={mode === "replay"}
+            disabled={busy}
+            onClick={() => switchMode("replay")}
           >
-            <div>
-              <dt>Records</dt>
-              <dd data-testid="record-count">{pad(snapshot?.record_count)}</dd>
-            </div>
-            <div>
-              <dt>Node pages</dt>
-              <dd data-testid="page-count">{pad(snapshot?.page_count)}</dd>
-            </div>
-            <div>
-              <dt>Height</dt>
-              <dd data-testid="tree-height">
-                {snapshot ? (
-                  <>
-                    {snapshot.tree_height}{" "}
-                    <em>{snapshot.tree_height === 1 ? "level" : "levels"}</em>
-                  </>
-                ) : (
-                  "—"
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Root</dt>
-              <dd data-testid="root-page">
-                {snapshot ? `P${snapshot.root_page_id}` : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt>Generation</dt>
-              <dd data-testid="generation">{pad(snapshot?.generation)}</dd>
-            </div>
-          </dl>
+            <Icon name="layers" size={17} />
+            Guided stories
+          </button>
         </div>
-
+      </Header>
+      <main id="workspace" tabIndex={-1}>
         {connectionError && (
           <div className="lab-alert" role="alert">
             <div>
@@ -595,6 +548,13 @@ export default function App() {
 
         <OperationBar
           operation={operation}
+          name={
+            recorded
+              ? (story?.title ?? "Guided stories")
+              : (live?.database_name ?? "Live database")
+          }
+          hint={recorded && frame ? storyHint(frame) : undefined}
+          metrics={<Metrics snapshot={snapshot} recorded={recorded} />}
           label={recorded ? "Current story step" : "Current operation"}
           badge={recorded ? "RECORDED" : "LIVE"}
           badgeTone={
@@ -614,7 +574,7 @@ export default function App() {
                   ? "process terminated"
                   : `step ${index + 1} of ${story.frames.length}`
               : available
-                ? "engine attached"
+                ? "Rust engine"
                 : "no engine"
           }
           notice={
@@ -636,17 +596,35 @@ export default function App() {
           }
         >
           {!recorded && live && (
-            <NextAction
-              snapshot={live}
-              disabled={snapshotDisabled}
-              onCheckpoint={() => void globalCommand("checkpoint")}
-              onCommit={() => void globalCommand("commit")}
-              onExperiments={() => switchMode("replay")}
-            />
+            <>
+              <button
+                className="jump-console"
+                onClick={() => {
+                  document
+                    .getElementById("controls")
+                    ?.scrollIntoView({ block: "start" });
+                  document
+                    .querySelector<HTMLButtonElement>(
+                      ".console-ops [aria-pressed=true]",
+                    )
+                    ?.focus({ preventScroll: true });
+                }}
+              >
+                <Icon name="terminal" size={16} />
+                Commands
+              </button>
+              <NextAction
+                snapshot={live}
+                disabled={snapshotDisabled}
+                onCheckpoint={() => void globalCommand("checkpoint")}
+                onCommit={() => void globalCommand("commit")}
+                onExperiments={() => switchMode("replay")}
+              />
+            </>
           )}
           {recorded && story && (
             <button disabled={busy} onClick={() => switchMode("live")}>
-              Try it on the live database <i aria-hidden="true">→</i>
+              Return to live <Icon name="arrow" size={14} />
             </button>
           )}
         </OperationBar>
@@ -662,8 +640,8 @@ export default function App() {
           </p>
         )}
 
-        <div className="lab-grid">
-          <div className="lab-rail">
+        <div className="lab-grid" data-recorded={recorded}>
+          <div className="lab-rail" id="controls">
             {mode === "live" ? (
               <Console
                 snapshot={live}
@@ -688,15 +666,38 @@ export default function App() {
                 error={storyError}
               />
             )}
+            {mode === "replay" && story && (
+              <RecordedTimeline
+                story={story}
+                index={index}
+                playing={playing}
+                speed={speed}
+                disabled={busy}
+                setIndex={seek}
+                onInspect={(step, id, key) => {
+                  seek(step);
+                  setRecordedPage(id);
+                  setSelectedKey(key);
+                  selectLogFrame(undefined);
+                }}
+                setPlaying={setPlaying}
+                setSpeed={setSpeed}
+              />
+            )}
           </div>
-
-          <div className="lab-stage">
+          <div className="lab-stage" id="tree-stage">
             {snapshot ? (
               <>
                 <Structure
                   snapshot={snapshot}
                   selectedPageId={snapshot.page_id}
-                  onSelect={(id) => void selectPage(id)}
+                  capturedPages={recorded ? frame?.capture.pages : undefined}
+                  previousPages={
+                    recorded
+                      ? story?.frames[index - 1]?.capture.pages
+                      : undefined
+                  }
+                  onSelect={selectPage}
                   disabled={snapshotDisabled}
                   mode={mode}
                   linkedFrame={selectedLog}
@@ -761,6 +762,11 @@ export default function App() {
             <Inspector
               snapshot={snapshot}
               selectedKey={selectedKey}
+              onTraceKey={
+                mode === "live"
+                  ? (key) => void globalCommand("get", { key })
+                  : undefined
+              }
               onSelectKey={(key) => {
                 selectLogFrame(undefined);
                 setSelectedKey(key);
@@ -788,19 +794,6 @@ export default function App() {
           )}
         </div>
 
-        {mode === "replay" && story && (
-          <RecordedTimeline
-            story={story}
-            index={index}
-            playing={playing}
-            speed={speed}
-            disabled={busy}
-            setIndex={seek}
-            setPlaying={setPlaying}
-            setSpeed={setSpeed}
-          />
-        )}
-
         {mode === "live" && live && (
           <EventTimeline
             events={live.events}
@@ -813,16 +806,16 @@ export default function App() {
           />
         )}
 
-        <details className="lab-advanced">
+        {recorded && story && <StorySource story={story} />}
+        <details className="lab-advanced" id="crash-lab">
           <summary>
             Advanced crash lab <span>Choose an exact failure boundary</span>
           </summary>
           <RecoveryLab
-            result={labResult}
             error={labError}
             disabled={busy || !available}
             running={labRunning}
-            run={(boundary, labScenario) => void runLab(boundary, labScenario)}
+            run={runLab}
           />
         </details>
       </main>

@@ -471,7 +471,14 @@ fn written_pages(engine: &mut TestEngine) -> Vec<u32> {
     });
     engine.checkpoint().unwrap();
     engine.set_boundary_hook(|_| {});
-    trace.take()
+    let written = trace.take();
+    let snapshot = engine.snapshot().unwrap();
+    let receipt = snapshot.events.last().unwrap();
+    assert_eq!(receipt.kind, "checkpoint_complete");
+    let mut expected = written.clone();
+    expected.push(0);
+    assert_eq!(receipt.written_page_ids, expected);
+    written
 }
 
 #[test]

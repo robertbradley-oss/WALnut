@@ -83,7 +83,7 @@ const embedded = JSON.stringify(bundle).replace(/</g, "\\u003c");
 const icon = `data:image/svg+xml,${encodeURIComponent(readFileSync(resolve(root, "public/brand/walnut-app-icon.svg"), "utf8"))}`;
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#121411"><meta name="description" content="Follow a write through a real Rust database. Three self-contained recordings of B+ tree splits, crash recovery, and checkpoints.">
+<meta name="theme-color" content="#0a0d10"><meta name="description" content="Follow a write through a real Rust database. Three self-contained recordings of B+ tree splits, crash recovery, and checkpoints.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="${icon}"><title>WALnut</title><style>${css}</style></head>
 <body><div id="root"></div><noscript>This recording needs JavaScript to display its captured pages. No server or network connection is required.</noscript>
@@ -94,7 +94,7 @@ mkdirSync(destination, { recursive: true });
 writeFileSync(resolve(destination, "index.html"), html);
 writeFileSync(
   resolve(destination, "walnut-demo.webm"),
-  readFileSync(resolve(root, "docs/media/walnut-demo.webm")),
+  readFileSync(resolve(root, "docs/media/inspector/walnut-demo.webm")),
 );
 writeFileSync(
   resolve(destination, "recordings.json"),

@@ -29,6 +29,9 @@ pub struct Event {
     pub page_id: Option<u32>,
     pub related_page: Option<u32>,
     pub detail: String,
+    /// Ordered, verified writes on checkpoint_complete, including metadata last.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub written_page_ids: Vec<u32>,
 }
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Recovery {
@@ -375,6 +378,7 @@ impl<D: Storage, W: Storage> Engine<D, W> {
             page_id,
             related_page,
             detail: detail.into(),
+            written_page_ids: Vec::new(),
         });
     }
     pub fn stage(&mut self, key: &str, value: &str) -> Result<()> {
@@ -588,7 +592,7 @@ impl<D: Storage, W: Storage> Engine<D, W> {
         self.ready()?;
         self.operation += 1;
         self.poisoned = true;
-        let written = match self.checkpoint_io() {
+        let mut pages = match self.checkpoint_io() {
             Ok(written) => written,
             Err(error) => {
                 self.emit("checkpoint_failed", None, None, None, &error.message);
@@ -600,11 +604,16 @@ impl<D: Storage, W: Storage> Engine<D, W> {
         self.frames.clear();
         self.wal_end = FILE_HEADER as u64;
         self.poisoned = false;
+        let written = pages.len();
         let detail = format!(
             "Synced and verified {written} of {} node pages and the metadata, then truncated and synced the WAL. Staged puts remain in memory.",
             self.tree.pages.len()
         );
         self.emit("checkpoint_complete", None, Some(0), None, &detail);
+        if let Some(event) = self.events.back_mut() {
+            pages.push(0);
+            event.written_page_ids = pages;
+        }
         Ok(())
     }
     /// Node pages whose committed image differs from the one the main file
@@ -623,14 +632,15 @@ impl<D: Storage, W: Storage> Engine<D, W> {
             .collect()
     }
     /// Writes the changed node pages and then the metadata, syncs, and reads
-    /// every written page back before discarding the WAL. Returns how many node
-    /// pages it wrote.
-    fn checkpoint_io(&mut self) -> Result<usize> {
+    /// every written page back before discarding the WAL. Returns the node IDs
+    /// in write order, only after the reset has synced.
+    fn checkpoint_io(&mut self) -> Result<Vec<u32>> {
         self.wal.sync()?;
         self.boundary("before_checkpoint_write");
-        let images = self
-            .dirty_pages()
-            .into_iter()
+        let pages = self.dirty_pages();
+        let images = pages
+            .iter()
+            .copied()
             .map(|id| Ok((id, self.tree.image(id)?)))
             .collect::<Result<Vec<_>>>()?;
         for (id, image) in &images {
@@ -666,7 +676,7 @@ impl<D: Storage, W: Storage> Engine<D, W> {
         self.boundary("after_wal_truncate");
         self.wal.sync()?;
         self.boundary("after_reset_sync");
-        Ok(images.len())
+        Ok(pages)
     }
     pub fn snapshot(&self) -> Result<Snapshot> {
         self.snapshot_page(1)

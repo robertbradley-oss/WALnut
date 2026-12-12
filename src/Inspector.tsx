@@ -1,10 +1,11 @@
+import { Icon } from "./Icon";
+import { byteChanges, pageName, shortKey } from "./pages";
 import { useEffect, useRef, useState } from "react";
 import type { Snapshot, StoredRecord, WalFrame } from "./types";
 import "./inspector.css";
 
 const hex = (value: number, digits = 2) =>
   value.toString(16).padStart(digits, "0").toUpperCase();
-const pageName = (id: number) => `P${String(id).padStart(4, "0")}`;
 
 /**
  * The selected page drawn to scale: header, every record span, free space.
@@ -21,15 +22,14 @@ function PageLayout({
   onSelect: (key: string) => void;
 }) {
   const width = 300;
-  const height = 54;
+  const height = 37;
   const scale = width / snapshot.page_size;
   const fill = snapshot.used_bytes / snapshot.page_size;
   return (
     <div className="page-map">
       <div className="page-map-head">
-        <span className="num">
-          {snapshot.page_size.toLocaleString()} BYTES ON DISK
-        </span>
+        <h3 className="kicker">Page layout</h3>
+        <span className="num">{snapshot.page_size.toLocaleString()} B</span>
       </div>
       <svg
         viewBox={`0 0 ${width + 4} ${height + 12}`}
@@ -139,8 +139,11 @@ function ByteView({
       : snapshot.bytes;
   useEffect(() => {
     setStart(selected ? Math.floor(selected.offset / 256) * 256 : 0);
-    if (selected) setRequested("committed");
+    setRequested("committed");
   }, [selected?.key, selected?.offset, snapshot.page_id, focusToken]);
+  const changes = snapshot.checkpoint_bytes
+    ? byteChanges(snapshot.checkpoint_bytes, snapshot.bytes)
+    : null;
   const group = (offset: number) => {
     if (offset < snapshot.header_size) return "header-byte";
     if (
@@ -185,6 +188,46 @@ function ByteView({
           ? "Verified committed page image. Select a record to locate its key and value."
           : `Verified main-file page at its last checkpoint. File offset ${(snapshot.header_size + snapshot.page_id * snapshot.page_size).toLocaleString()}.`}
       </p>
+      <div
+        className="byte-diff"
+        role="group"
+        aria-label="Checkpoint comparison"
+      >
+        <p>
+          {changes
+            ? changes.total
+              ? `${changes.total.toLocaleString()} bytes differ from the checkpoint`
+              : "Every byte matches the checkpoint"
+            : snapshot.checkpoint_generation === null
+              ? "No verified checkpoint available."
+              : "This page has no checkpoint image yet."}
+        </p>
+        <div
+          className="byte-blocks"
+          role="group"
+          aria-label="Jump to a 256-byte block"
+        >
+          {Array.from({ length: bytes.length / 256 }, (_, i) => {
+            const diff = changes?.blocks[i];
+            const label = `Bytes ${i * 256}–${(i + 1) * 256 - 1}${diff == null ? "" : ` · ${diff} different`}`;
+            return (
+              <button
+                key={i}
+                title={label}
+                aria-label={label}
+                aria-pressed={start === i * 256}
+                data-different={!!diff || undefined}
+                onClick={() => setStart(i * 256)}
+              />
+            );
+          })}
+        </div>
+        {changes && changes.total > 0 && (
+          <p className="byte-change-note">
+            Underlined bytes differ. Select a bright block to jump.
+          </p>
+        )}
+      </div>
       <div className="byte-scroll">
         <table className="hex-table" aria-label="Encoded page bytes">
           <thead>
@@ -210,7 +253,13 @@ function ByteView({
                     <td
                       key={column}
                       className={group(offset + column)}
-                      title={`Offset ${offset + column} · ${byte} decimal`}
+                      data-different={
+                        (!!changes &&
+                          snapshot.checkpoint_bytes![offset + column] !==
+                            snapshot.bytes[offset + column]) ||
+                        undefined
+                      }
+                      title={`Offset ${offset + column} · ${byte} decimal${changes ? ` · checkpoint ${hex(snapshot.checkpoint_bytes![offset + column])} → committed ${hex(snapshot.bytes[offset + column])}` : ""}`}
                     >
                       {hex(byte)}
                     </td>
@@ -281,7 +330,7 @@ function PageStructure({
                 className="inspect-link"
                 onClick={() => select(snapshot.root_page_id)}
               >
-                P{snapshot.root_page_id}
+                {pageName(snapshot.root_page_id)}
               </button>
             </dd>
           </div>
@@ -332,12 +381,12 @@ function PageStructure({
                   >
                     {index === 0
                       ? "below the first separator"
-                      : page.separators[index - 1]}
+                      : shortKey(page.separators[index - 1], 20)}
                   </code>
                 </td>
                 <td>
                   <button className="inspect-link" onClick={() => select(id)}>
-                    P{id} <i aria-hidden="true">→</i>
+                    {pageName(id)} <i aria-hidden="true">→</i>
                   </button>
                 </td>
               </tr>
@@ -353,6 +402,7 @@ export function Inspector({
   snapshot,
   selectedKey,
   onSelectKey,
+  onTraceKey,
   onSelectPage,
   mode,
   selectedFrame,
@@ -362,6 +412,7 @@ export function Inspector({
   snapshot: Snapshot;
   selectedKey: string;
   onSelectKey: (key: string) => void;
+  onTraceKey?: (key: string) => void;
   onSelectPage: (id: number) => void;
   mode: "live" | "replay";
   selectedFrame?: WalFrame;
@@ -374,23 +425,28 @@ export function Inspector({
     (record) => record.key === selectedKey,
   );
   const page = snapshot.pages.find((item) => item.id === snapshot.page_id);
-  const isRoot = snapshot.page_id === snapshot.root_page_id;
   const containingFrames = snapshot.wal_frames.filter((frame) =>
     frame.page_ids.includes(snapshot.page_id),
   );
   return (
     <aside className="inspector" aria-labelledby="inspect-title">
       <header className="inspect-head">
-        <h2 id="inspect-title" className="num">
-          {pageName(snapshot.page_id)}
-          <span>
-            {snapshot.page_kind}
-            {isRoot && snapshot.page_id !== 0 ? " · root" : ""}
-          </span>
+        <h2 id="inspect-title" tabIndex={-1}>
+          <Icon name="inspect" size={17} />
+          Page inspector
         </h2>
-        <span className="inspect-origin" data-mode={mode}>
-          {mode === "replay" ? "CAPTURED" : "LIVE"}
-        </span>
+        <button
+          className="back-to-tree"
+          onClick={() => {
+            const stage = document.getElementById("tree-stage");
+            stage?.scrollIntoView({ block: "start" });
+            stage
+              ?.querySelector<HTMLElement>(".structure-viewport")
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          Tree ↑
+        </button>
       </header>
 
       <label className="inspect-picker">
@@ -400,10 +456,10 @@ export function Inspector({
           disabled={disabled}
           onChange={(event) => onSelectPage(Number(event.target.value))}
         >
-          <option value="0">P0 · metadata</option>
+          <option value="0">P000 · metadata</option>
           {snapshot.pages.map((item) => (
             <option key={item.id} value={item.id}>
-              P{item.id} · {item.kind}
+              {pageName(item.id)} · {item.kind}
               {item.id === snapshot.root_page_id ? " · root" : ""}
             </option>
           ))}
@@ -433,7 +489,9 @@ export function Inspector({
           <p
             title={`Page generation ${snapshot.page_generation}; main-file generation ${snapshot.checkpoint_generation ?? "unavailable"}.`}
           >
-            Not in the retained log
+            {snapshot.wal_frame_count > snapshot.wal_frames.length
+              ? "No image in the last 32 log entries"
+              : "Not in the retained log"}
           </p>
         )}
       </section>
@@ -471,12 +529,23 @@ export function Inspector({
           >
             Show selected bytes ↓
           </button>
+          {onTraceKey && (
+            <button
+              title="Look up this full key in the live engine and follow its route"
+              disabled={disabled}
+              onClick={() => onTraceKey(selected.key)}
+            >
+              Trace GET <span aria-hidden="true">↗</span>
+            </button>
+          )}
         </div>
       )}
 
       {snapshot.page_kind === "leaf" ? (
         <section className="inspect-block" aria-label="Page records">
-          <h3 className="kicker">{snapshot.records.length} records</h3>
+          <h3 className="kicker">
+            Records <em className="num">{snapshot.records.length}</em>
+          </h3>
           {snapshot.records.length ? (
             <div className="inspect-records">
               {snapshot.records.map((record) => (
@@ -486,12 +555,25 @@ export function Inspector({
                   aria-pressed={record.key === selectedKey}
                   onClick={() => onSelectKey(record.key)}
                 >
-                  <strong title={record.key}>{record.key}</strong>
+                  <strong title={record.key}>
+                    {/^item\/\d{5}\/k{53}$/.test(record.key) ? (
+                      <>
+                        {record.key.slice(0, 11)}
+                        <span>{record.key.slice(11)}</span>
+                      </>
+                    ) : record.key.startsWith("sample/") ? (
+                      shortKey(record.key)
+                    ) : (
+                      record.key
+                    )}
+                  </strong>
                   <span title={record.value}>
-                    {record.value || "(empty string)"}
+                    {record.value
+                      ? shortKey(record.value, 30)
+                      : "(empty string)"}
                   </span>
                   <small className="num">
-                    {record.length.toLocaleString()} B · offset {record.offset}
+                    {record.length.toLocaleString()} B
                   </small>
                 </button>
               ))}
@@ -506,6 +588,7 @@ export function Inspector({
               <summary>
                 Full value · {selected.value_length.toLocaleString()} bytes
               </summary>
+              <pre>{selected.key}</pre>
               <pre>{selected.value || "(empty string)"}</pre>
             </details>
           )}
@@ -514,7 +597,7 @@ export function Inspector({
               className="inspect-next"
               onClick={() => onSelectPage(page.next_leaf!)}
             >
-              Next leaf <b className="num">P{page.next_leaf} →</b>
+              Next leaf <b className="num">{pageName(page.next_leaf)} →</b>
             </button>
           )}
         </section>

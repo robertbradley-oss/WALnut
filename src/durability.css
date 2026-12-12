@@ -1,326 +1,131 @@
 .rail {
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-  overflow: hidden;
+  container-type: inline-size;
+  border-top: 1px solid var(--line);
+  min-width: 0;
 }
-
-.rail-head {
+.rail-head,
+.rail-track,
+.rail-zone h3,
+.rail-frames,
+.rail-frame,
+.rail-clean,
+.rail-checkpoint {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 16px 6px;
 }
-
+.rail-head {
+  padding: 15px 20px 0;
+  justify-content: space-between;
+  gap: 12px;
+}
 .rail-head h2 {
-  font-size: 15px;
-  font-weight: 600;
-  margin-top: 3px;
-  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 650;
 }
-
 .rail-checkpoint {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border: 1px solid var(--line-strong);
+  padding: 6px 10px;
   border-radius: var(--r);
-  background: var(--bg-raised);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  border: 1px solid var(--line-strong);
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink-dim);
-  white-space: nowrap;
-  transition:
-    border-color var(--quick) var(--ease),
-    background var(--quick) var(--ease),
-    color var(--quick) var(--ease);
 }
-
 .rail-checkpoint i {
   font-style: normal;
-  color: var(--ink-ghost);
 }
-
 .rail-checkpoint[data-ready] {
-  border-color: var(--checkpointed-line);
-  color: var(--checkpointed);
-}
-
-.rail-checkpoint:hover:not(:disabled) {
   background: var(--checkpointed-soft);
-  border-color: var(--checkpointed);
   color: var(--checkpointed);
+  border-color: var(--checkpointed-line);
 }
-
 .rail-checkpoint:disabled {
-  color: var(--ink-ghost);
-  border-color: var(--line-faint);
+  opacity: 0.5;
 }
-
-/* ── the three zones ────────────────────────────────────────────────── */
-
+.rail-checkpoint:hover:enabled {
+  border-color: currentColor;
+}
 .rail-track {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  padding: 14px 16px 12px;
+  padding: 16px 20px;
+  gap: 10px;
+  align-items: start;
+  justify-content: space-between;
 }
-
 .rail-zone {
-  flex: 1 1 0;
-  min-width: 132px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 2px 0;
-}
-
-.rail-log {
-  flex: 2.4 1 0;
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  --color: var(--ink-faint);
   min-width: 0;
 }
-
-.rail-zone-label {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.rail-zone[data-zone="memory"][data-active] {
+  --color: var(--staged);
+}
+.rail-zone[data-zone="log"] {
+  --color: var(--committed);
+  flex: 1.25;
+}
+.rail-zone[data-zone="file"] {
+  --color: var(--checkpointed);
+}
+.rail-zone h3 {
+  font-size: 13px;
+  font-weight: 650;
+  gap: 8px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--ink-dim);
+  margin-bottom: 2px;
+}
+.rail-zone h3 .icon {
+  color: var(--color);
+}
+.rail-zone strong {
+  font: 550 13px var(--mono);
+  color: var(--color);
+}
+.rail-zone small {
+  font: 11px var(--mono);
   color: var(--ink-faint);
 }
-
-.rail-zone-label em {
-  font-style: normal;
-  letter-spacing: 0.02em;
-  text-transform: none;
+.rail-flow {
   color: var(--ink-ghost);
-  font-size: 10px;
+  margin: 20px 1.8cqw 0 0;
 }
-
-.rail-zone-body {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  flex: 1;
-  min-width: 0;
+.rail-frames {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 20px 12px;
+  color: var(--ink-faint);
+  font: 11px var(--mono);
 }
-
-.rail-zone-body > strong {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-dim);
-  white-space: nowrap;
+.rail-frames .kicker {
+  margin-right: 5px;
 }
-
-.rail-zone-body > strong b {
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-}
-
-.rail-zone[data-zone="memory"][data-active="true"] .rail-zone-body > strong b {
-  color: var(--staged);
-}
-
-.rail-zone[data-zone="log"] .rail-zone-body > strong b {
+.rail-frame {
+  font: 11px var(--mono);
   color: var(--committed);
+  gap: 10px;
+  background: var(--committed-soft);
+  border: 1px solid var(--committed-line);
+  border-radius: var(--r-sm);
+  padding: 6px 10px;
 }
-
-.rail-zone[data-zone="file"] .rail-zone-body > strong b {
+.rail-frame small {
+  font-size: 11px;
+  color: var(--selected);
+}
+.rail-frame[aria-pressed="true"],
+.rail-frame:hover:enabled {
+  border-color: var(--selected);
+}
+.rail-clean {
+  gap: 8px;
+}
+.rail-clean .icon {
   color: var(--checkpointed);
 }
-
-.rail-zone > small {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  line-height: 1.35;
-  color: var(--ink-ghost);
-}
-
-.rail-zone > small[data-ahead] {
-  color: var(--committed);
-  opacity: 0.85;
-}
-
-.rail-flow {
-  align-self: center;
-  flex: none;
-  padding: 0 11px;
-  font-family: var(--mono);
-  font-size: 8.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-ghost);
-  position: relative;
-}
-
-.rail-flow::before {
-  content: "";
-  display: block;
-  height: 1px;
-  background: linear-gradient(90deg, var(--line), var(--line-strong));
-  margin-bottom: 5px;
-}
-
-.rail-flow::after {
-  content: "→";
-  position: absolute;
-  right: 6px;
-  top: -7px;
-  font-size: 11px;
-  color: var(--line-strong);
-}
-
-/* memory / file bars */
-
-.rail-bar {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  height: 26px;
-  flex: 1;
-  min-height: 26px;
-}
-
-.rail-bar i {
-  flex: 1;
-  max-width: 9px;
-  border-radius: 1px;
-  background: var(--staged);
-  opacity: 0.85;
-}
-
-.rail-bar em {
-  flex: 1;
-  border-radius: 2px;
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 4px,
-    var(--line) 4px,
-    var(--line) 5px
-  );
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.rail-bar em[data-filled] {
-  background: linear-gradient(
-    var(--checkpointed-soft),
-    color-mix(in srgb, var(--checkpointed) 18%, transparent)
-  );
-  box-shadow: inset 0 0 0 1px var(--checkpointed-line);
-}
-
-/* ── log frames ─────────────────────────────────────────────────────── */
-
-.rail-frames {
-  display: flex;
-  align-items: stretch;
-  gap: 3px;
-  height: 44px;
-  min-height: 44px;
-}
-
-.rail-identity {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 0 7px;
-  border-radius: 2px;
-  background: var(--bg-input);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.rail-identity b {
-  font-size: 9.5px;
-  color: var(--ink-dim);
-  font-weight: 600;
-}
-
-.rail-identity small {
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  color: var(--ink-ghost);
-}
-
-.rail-earlier {
-  flex: none;
-  display: flex;
-  align-items: center;
-  padding: 0 6px;
-  font-size: 9.5px;
-  color: var(--ink-faint);
-  border-radius: 2px;
-  background: var(--bg-input);
-}
-
-.rail-frame {
-  flex: 1 1 0;
-  min-width: 34px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  border-radius: 2px;
-  background: var(--committed-soft);
-  box-shadow: inset 0 0 0 1px var(--committed-line);
-  color: var(--committed);
-  overflow: hidden;
-  transition:
-    background var(--quick) var(--ease),
-    box-shadow var(--quick) var(--ease);
-  animation: rail-frame-in var(--move) var(--ease);
-}
-
-@keyframes rail-frame-in {
-  from {
-    transform: scaleX(0.2);
-    opacity: 0;
-  }
-}
-
-.rail-frame span {
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  opacity: 1;
-}
-
-.rail-frame b {
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.rail-frame:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--committed) 22%, transparent);
-}
-
-.rail-frame[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--committed) 28%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--committed);
-  color: var(--ink);
-}
-
-.rail-empty {
-  display: flex;
-  align-items: center;
-  padding-left: 10px;
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-ghost);
-}
-
 /* ── frame detail ───────────────────────────────────────────────────── */
 
 .rail-detail {
@@ -332,10 +137,10 @@
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
-  padding: 9px 16px;
+  padding: 11px 20px;
   cursor: pointer;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ink-faint);
   list-style: none;
   transition: background var(--quick) var(--ease);
@@ -373,7 +178,16 @@
   gap: 8px;
 }
 
+.rail-detail .rail-clean {
+  border-top: 0;
+  flex-wrap: nowrap;
+}
+.rail-detail .rail-clean .icon {
+  flex-shrink: 0;
+}
 .rail-page-links {
+  max-height: 166px;
+  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -404,11 +218,10 @@
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--ink-faint);
-  max-width: 82ch;
 }
 
 .rail-clean {
-  padding: 10px 16px 13px;
+  padding: 10px 20px 13px;
   border-top: 1px solid var(--line);
 }
 
@@ -430,31 +243,65 @@
   margin-right: 4px;
 }
 
-@media (max-width: 1100px) {
-  .rail-track {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .rail-zone {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  .rail-flow {
-    display: none;
-  }
+.checkpoint-writes .rail-page-links button {
+  color: var(--checkpointed);
+  background: var(--checkpointed-soft);
 }
-
-.rail-frame[data-linked] {
-  box-shadow: inset 0 -3px var(--selected);
-}
-.rail-frame small {
-  color: var(--selected);
-  font: 10px var(--mono);
+.checkpoint-writes .rail-page-links button:hover:not(:disabled) {
+  background: var(--checkpointed-line);
 }
 .rail-page-links button[aria-pressed="true"] {
   border-color: var(--selected);
   background: var(--selected-soft);
   color: var(--selected);
+}
+
+@container (max-width:580px) {
+  .rail-head {
+    padding: 12px 14px 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .rail-head h2 {
+    font-size: 14px;
+  }
+  .rail-track {
+    flex-direction: column;
+    gap: 0;
+    padding: 8px 14px;
+  }
+  .rail-flow {
+    display: none;
+  }
+  .rail-zone {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 2px 6px;
+    width: 100%;
+    padding: 9px 0;
+  }
+  .rail-zone + .rail-flow + .rail-zone {
+    border-top: 1px solid var(--line-faint);
+  }
+  .rail-zone h3 {
+    grid-row: span 2;
+    font-size: 12px;
+  }
+  .rail-zone strong,
+  .rail-zone small {
+    text-align: right;
+    font-size: 11px;
+  }
+  .rail-zone small {
+    font-size: 10px;
+  }
+  .rail-frames {
+    margin-inline: 14px;
+  }
+  .rail-clean,
+  .rail-detail > summary {
+    padding-inline: 14px;
+  }
 }

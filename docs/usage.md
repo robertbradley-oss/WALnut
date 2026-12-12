@@ -36,25 +36,32 @@ Open **Guided stories**, choose a scenario, and click **Run story**. Each run cr
 - **A commit survives:** commit the split, terminate its process, and recover the exact acknowledged tree from the WAL.
 - **The file catches up:** checkpoint the committed pages, see the log shrink to its header, and reopen the database.
 
-Use **Play recording**, **Pause**, **Previous/Next step**, **Speed**, or a timeline step. **Reset recording** returns to the first capture; **Run story again** creates a fresh engine run. Tree zoom and **Fit** change the view. Select any page — on the stage, in the page map, or through **PAGE EXPLORER** — to inspect its records, routing table, or **Raw bytes**.
+Use the playback controls to change speed or jump to a step. With the workspace focused, the arrow keys step through the recording and Space toggles playback. **Reset recording** returns to the first capture. **Run story again** creates a fresh engine run. **Guide** explains the tree and write path.
 
-Recorded playback stays available when the engine disconnects. It changes only the view; **Live database** returns to the actual open database. The stopped-process frame explicitly holds the last pre-termination capture. The recording contains operation snapshots, not invented intermediate disk states. Reloading the browser clears the in-memory recording; saved scenario files remain available at the path under **Recorded run evidence**.
+At **Commit**, select **Compare steps**. In the split story the original leaf changes, two pages appear and the main file stays put. Choose the row marked **Moved** to follow the record to its new leaf, then **Show selected bytes** to inspect the encoded key and value. In the recovery story, compare the acknowledged commit with the reopened tree.
+
+Tree zoom and **Fit** change the view. The tree, page map and page picker in **Page inspector** all select pages. On a phone, **Inspect** jumps from the tree to the inspector and **Commands** takes you to the live controls.
+
+Recorded playback stays available when the engine disconnects. Playback changes only the view. **Live database** returns to the actual open database. The stopped-process frame explicitly holds the last pre-termination capture. The recording captures each completed operation. Reloading the browser clears the in-memory recording. The saved scenario files remain at the path under **Recorded run evidence**.
 
 ## Grow the tree, then interrupt a split
 
 1. Click **Insert 64 sample records** twice. Real 64-byte keys and 1,000-byte values fill 4 KB pages, split leaves and branches, and produce a three-level tree.
-2. Walk the **PAGE MAP** with the arrow keys, or select a branch on the stage to descend into its children. The level chips at each row's edge jump to the pages the stage cannot draw at this width. **PAGE EXPLORER** reaches any leaf, internal routing page, or page 0 metadata directly.
-3. Run **GET** for a stored key. The search path shows the actual pages visited. **SCAN** returns ordered records across leaf links; select a result to inspect its source page.
+2. Walk the **PAGE MAP** with the arrow keys, or select a branch on the stage to descend into its children. The level chips at each row's edge jump to the pages the stage cannot draw at this width. The page picker reaches any leaf, internal routing page, or page 0 metadata directly.
+3. Pick a leaf and select a record. **Trace GET** sends the full key to the live engine and shows the pages visited. It leaves your draft and staged batch intact. You can also type a key into **GET** or use **SCAN** to follow ordered records across leaves.
 4. Expand **Advanced crash lab**, choose **Root split** and **After commit**. A real child is killed after acknowledging two puts that split a leaf, split its parent, and create a new root.
-5. Inspect the receipt: 116 → 118 records, 59 → 62 node pages, height 2 → 3. Every key and value is checked after reopening. **Before commit** keeps the original tree intact.
+5. The receipt shows 116 → 118 records, 59 → 62 node pages and height 2 → 3. Every key and value is checked after reopening. **Before commit** keeps the original tree intact.
 
-The lab creates a new disposable database for each run. It also offers first-leaf splits and interruption during checkpoint or log reset. It retains the files and reports their path for CLI inspection.
+**Exact stop point** covers 13 positions from before the first log write through the final reset sync. Choose **Compare all 13 stops** to repeat the selected workload in a fresh disposable database at each position. **Stop after this trial** lets the current worker finish recovery before stopping the series. A failed trial leaves earlier results available.
+
+Each row shows whether commit returned, whether both attempted records or neither survived, and how many log transactions recovery applied. Select a row to see its receipt and file path. A complete commit can survive before the caller receives a reply. These trials terminate child processes and leave the live database alone. They cannot establish power-loss behavior.
 
 ## Follow a batch into the log
 
 1. In **PUT**, stage `alpha` → `one` and `beta` → `two` with **Stage in batch**. The record table and GET still show committed data.
-2. **Commit batch.** Both records appear in one generation. The operation bar names the generation change, the page images written, and the bytes appended; the durability rail shows the transaction and every changed page ID, including metadata.
-3. Select a record, expand **Raw bytes**, and compare **Committed page** with **Checkpoint page**. Each label reports that individual page's generation. **Checkpoint** brings the main file up to date and resets the WAL to its permanent header.
+2. Select **Commit batch**. Both records appear in one generation. The operation bar names the generation change, the page images written, and the bytes appended. The log shows the transaction and every changed page ID, including metadata.
+3. Select a record and open **Raw bytes**. Compare **Committed page** with **Checkpoint page**. Each mark represents 256 bytes. Select a block to see the differing bytes and hover a changed byte to see both values. Newly allocated pages can lack a checkpoint image.
+4. Choose **Checkpoint**. Expand the write count below the memory, log and main file summary. The buttons list actual pages in write order, with metadata last. A second checkpoint without an intervening write lists only metadata.
 
 The command-line interface uses the same engine. Stop the inspector before opening its file through the CLI, or use a separate file:
 

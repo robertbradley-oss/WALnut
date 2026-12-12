@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { validateStory } from "./protocol";
 import type { RecordedStory, StoryScenario, WalFrame } from "./types";
-import { Experiments } from "./Experiments";
+import { Experiments, StorySource } from "./Experiments";
 import { RecordedTimeline } from "./Timeline";
 import { Structure } from "./Structure";
 import { Inspector } from "./Inspector";
 import { DurabilityRail } from "./DurabilityRail";
-import { OperationBar, describeFrame, withChanges } from "./OperationBar";
+import {
+  OperationBar,
+  storyHint,
+  describeFrame,
+  withChanges,
+} from "./OperationBar";
 import { useLogSelection } from "./inspection";
-import { Brand, brandMark } from "./Brand";
+import { Header, Metrics } from "./Workspace";
+import { brandMark } from "./Brand";
 import "./lab.css";
 import "./replay.css";
 
@@ -63,8 +69,6 @@ export function readBundle(input: unknown): ReplayBundle {
   }
   return value;
 }
-
-const pad = (value: number) => String(value).padStart(2, "0");
 
 export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
   const [scenario, setScenario] = useState<StoryScenario>(() => {
@@ -164,76 +168,14 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
         Skip to workspace
       </a>
 
-      <header className="lab-header">
-        <Brand href="#workspace" label="WALnut workspace" />
-        <span className="lab-tagline">A database with its internals open.</span>
-        <div className="lab-status-chip">
-          <button className="watch-split" onClick={watchSplit}>
-            Watch a page split <span aria-hidden="true">↗</span>
-          </button>
-          <span className="lab-badge replay-badge">RECORDED EXECUTION</span>
-          <span className="lab-stack">RUST · B+ TREE · WAL</span>
-        </div>
-      </header>
-
-      <section className="replay-intro" aria-labelledby="replay-title">
-        <div>
-          <p className="kicker">Portable capture · no engine required</p>
-          <h1 id="replay-title">
-            Follow a write.
-            <br />
-            <span>Inspect what survives.</span>
-          </h1>
-        </div>
-        <div>
-          <p>
-            A real Rust key/value database with its internals on display. Three
-            captured engine runs: a page split, a process terminated after an
-            acknowledged commit, and a checkpoint that moves the log into the
-            main file.
-          </p>
-          <p className="replay-caption">
-            Every page, byte and checksum on this page came out of the
-            recording. Nothing here is a mock-up.
-          </p>
-        </div>
-      </section>
-
-      <main id="workspace">
-        <div className="lab-strip">
-          <div className="lab-identity">
-            <strong>{story.title}</strong>
-            <small>Recorded run {story.run_id.slice(0, 12)} · read only</small>
-          </div>
-          <dl className="lab-metrics" aria-label="Recorded frame statistics">
-            <div>
-              <dt>Records</dt>
-              <dd data-testid="record-count">{pad(snapshot.record_count)}</dd>
-            </div>
-            <div>
-              <dt>Node pages</dt>
-              <dd data-testid="page-count">{pad(snapshot.page_count)}</dd>
-            </div>
-            <div>
-              <dt>Height</dt>
-              <dd data-testid="tree-height">
-                {snapshot.tree_height}{" "}
-                <em>{snapshot.tree_height === 1 ? "level" : "levels"}</em>
-              </dd>
-            </div>
-            <div>
-              <dt>Root</dt>
-              <dd data-testid="root-page">P{snapshot.root_page_id}</dd>
-            </div>
-            <div>
-              <dt>Generation</dt>
-              <dd data-testid="generation">{pad(snapshot.generation)}</dd>
-            </div>
-          </dl>
-        </div>
-
+      <Header watchSplit={watchSplit} onHelp={() => setPlaying(false)} />
+      <main id="workspace" tabIndex={-1}>
         <OperationBar
           operation={operation}
+          name={story.title}
+          hint={storyHint(frame)}
+          metrics={<Metrics snapshot={snapshot} recorded />}
+
           label="Current story step"
           badge="RECORDED"
           badgeTone={stopped ? "failed" : "checkpointed"}
@@ -261,7 +203,7 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
           }
         />
 
-        <div className="lab-grid">
+        <div className="lab-grid" data-recorded={true}>
           <div className="lab-rail">
             <Experiments
               story={story}
@@ -273,12 +215,28 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
               error=""
               recorded
             />
+            <RecordedTimeline
+              story={story}
+              index={index}
+              playing={playing}
+              speed={speed}
+              setIndex={seek}
+              onInspect={(step, id, key) => {
+                seek(step);
+                setPage(id);
+                setKey(key);
+                selectLogFrame(undefined);
+              }}
+              setPlaying={setPlaying}
+              setSpeed={setSpeed}
+            />
           </div>
-
-          <div className="lab-stage">
+          <div className="lab-stage" id="tree-stage">
             <Structure
               snapshot={snapshot}
               selectedPageId={snapshot.page_id}
+              capturedPages={frame.capture.pages}
+              previousPages={story.frames[index - 1]?.capture.pages}
               onSelect={selectPage}
               disabled={false}
               mode="replay"
@@ -312,16 +270,7 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
           />
         </div>
 
-        <RecordedTimeline
-          story={story}
-          index={index}
-          playing={playing}
-          speed={speed}
-          setIndex={seek}
-          setPlaying={setPlaying}
-          setSpeed={setSpeed}
-        />
-
+        <StorySource story={story} />
         <details className="replay-provenance lab-advanced">
           <summary>
             Source, guarantees, and licenses
@@ -359,8 +308,8 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
               </p>
               <p>
                 The recovery recording terminates a child process. It does not
-                establish hardware power-loss survival. This file replays
-                captured operations; it cannot accept database writes.
+                establish hardware power-loss survival. This file only replays
+                captured operations.
               </p>
             </section>
           </div>

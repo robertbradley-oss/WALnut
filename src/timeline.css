@@ -21,16 +21,6 @@
   color: var(--ink);
 }
 
-.player-state {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: var(--ink-faint);
-  padding: 4px 9px;
-  border-radius: var(--r-sm);
-  background: var(--bg-sunken);
-  white-space: nowrap;
-}
-
 .timeline-note {
   font-family: var(--mono);
   font-size: 9.5px;
@@ -39,221 +29,145 @@
   line-height: 1.5;
 }
 
-/* ── recorded steps ─────────────────────────────────────────────────── */
-
-.timeline-steps {
-  display: grid;
-  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  position: relative;
+.playback {
+  padding: 20px 0 0;
+  margin-top: 18px;
+  gap: 14px;
 }
-
-.timeline-steps::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 13px;
-  height: 1px;
-  background: var(--line);
-}
-
-.timeline-steps li {
-  position: relative;
-  min-width: 0;
-}
-
-.timeline-steps li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 50%;
-  top: 13px;
-  height: 1px;
-  background: transparent;
-  transition: background var(--move) var(--ease);
-}
-
-.timeline-steps li[data-reached]:not(:first-child)::before {
-  background: var(--committed-line);
-}
-
-.timeline-steps li button {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  width: 100%;
-  padding: 0 6px 4px;
-  text-align: center;
-  min-width: 0;
-}
-
-.timeline-dot {
+.playback-title {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 27px;
-  height: 27px;
-  border-radius: 99px;
-  border: 1px solid var(--line-strong);
-  background: var(--bg-panel);
-  font-size: 10px;
-  color: var(--ink-faint);
-  transition:
-    border-color var(--quick) var(--ease),
-    background var(--quick) var(--ease),
-    color var(--quick) var(--ease);
+  justify-content: space-between;
 }
-
-.timeline-steps li[data-reached] .timeline-dot {
-  border-color: var(--committed-line);
-  color: var(--committed);
-}
-
-.timeline-steps li[data-current] .timeline-dot {
-  border-color: var(--selected);
-  background: var(--selected-soft);
-  color: var(--selected);
-  box-shadow: 0 0 0 4px var(--selected-soft);
-}
-
-.timeline-steps li[data-kind="crashed"][data-reached] .timeline-dot {
-  border-color: var(--failed-line);
-  color: var(--failed);
-}
-
-.timeline-steps li[data-kind="crashed"][data-current] .timeline-dot {
-  border-color: var(--failed);
-  background: var(--failed-soft);
-  color: var(--failed);
-  box-shadow: 0 0 0 4px var(--failed-soft);
-}
-
-.timeline-steps li button strong {
-  font-family: var(--mono);
+.player-state {
   font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: capitalize;
   color: var(--ink-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
 }
-
-.timeline-steps li[data-current] button strong {
-  color: var(--ink);
-}
-
-.timeline-steps li button small {
-  font-size: 9px;
-  color: var(--ink-ghost);
-  white-space: nowrap;
-}
-
-.timeline-steps li button:hover:not(:disabled) strong {
-  color: var(--ink-dim);
-}
-
-/* ── transport ──────────────────────────────────────────────────────── */
-
 .timeline-controls {
   display: flex;
   align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding-top: 11px;
-  border-top: 1px solid var(--line-faint);
+  justify-content: space-between;
+  gap: 3px;
 }
-
-.timeline-transport {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.timeline-transport button {
-  min-width: 32px;
-  height: 31px;
+.timeline-controls button,
+.timeline-controls select {
+  height: 36px;
+  min-width: 30px;
   border-radius: var(--r);
-  border: 1px solid var(--line-strong);
-  background: var(--bg-raised);
   color: var(--ink-dim);
-  font-family: var(--mono);
-  font-size: 13px;
-  transition:
-    border-color var(--quick) var(--ease),
-    color var(--quick) var(--ease),
-    background var(--quick) var(--ease);
-}
-
-.timeline-transport button:hover:not(:disabled) {
-  border-color: var(--ink-ghost);
-  color: var(--ink);
-}
-
-.timeline-transport button:disabled {
-  color: var(--ink-ghost);
-  opacity: 0.5;
-}
-
-.timeline-play {
-  padding: 0 18px;
-  font-family: var(--sans) !important;
-  font-size: 12.5px !important;
-  font-weight: 600;
-  border-color: var(--selected-line) !important;
-  background: var(--selected-soft) !important;
-  color: var(--selected) !important;
-}
-
-.timeline-play:hover:not(:disabled) {
-  background: var(--selected) !important;
-  color: #04141a !important;
-}
-
-.timeline-speed {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 700;
+  transition: background var(--quick);
+}
+.timeline-controls select {
+  width: 56px;
+  cursor: pointer;
+  border: 1px solid var(--line-strong);
+  font: 12px var(--mono);
+  text-align: center;
+  background: var(--bg-input);
+}
+.timeline-controls button:disabled {
+  opacity: 0.35;
+}
+.timeline-controls button:enabled:hover {
+  background: var(--bg-hover);
+}
+.timeline-controls .timeline-play {
+  flex: 1;
+  color: #062125;
+  background: var(--selected);
+  font-size: 13px;
+}
+.timeline-controls .timeline-play:hover:enabled {
+  background: #99f6fa;
+}
+.timeline-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.timeline-steps li {
+  position: relative;
+  --status: var(--selected);
+}
+.timeline-steps [data-kind="crashed"] {
+  --status: var(--failed);
+}
+.timeline-steps [data-kind="committed"],
+.timeline-steps [data-kind="recovered"] {
+  --status: var(--committed);
+}
+.timeline-steps [data-kind="checkpointed"] {
+  --status: var(--checkpointed);
+}
+.timeline-steps [data-kind="staged"] {
+  --status: var(--staged);
+}
+.timeline-steps li:not(:first-child):before {
+  content: "";
+  position: absolute;
+  width: 1px;
+  height: 100%;
+  bottom: 50%;
+  left: 14px;
+  background: var(--line-strong);
+}
+.timeline-steps button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  min-height: 42px;
+  gap: 12px;
+  padding: 4px 2px;
+  font-size: 13px;
   color: var(--ink-faint);
 }
-
-.timeline-speed select {
-  appearance: none;
-  padding: 6px 22px 6px 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r);
-  background: var(--bg-input);
-  font-family: var(--mono);
-  font-size: 11px;
+.timeline-steps button:hover {
   color: var(--ink);
-  cursor: pointer;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--ink-faint) 50%),
-    linear-gradient(135deg, var(--ink-faint) 50%, transparent 50%);
-  background-position:
-    calc(100% - 13px) 13px,
-    calc(100% - 9px) 13px;
-  background-size: 4px 4px;
-  background-repeat: no-repeat;
 }
-
-.timeline-controls .timeline-note {
+.timeline-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  width: 25px;
+  height: 25px;
+  background: var(--bg-page);
+  font-size: 11px;
+}
+.timeline-steps strong {
+  font-weight: 550;
+}
+.timeline-steps small {
   margin-left: auto;
-  text-align: right;
+  font-size: 11px;
+  color: var(--ink-ghost);
 }
-
+.timeline-steps [data-reached] button {
+  color: var(--ink-dim);
+}
+.timeline-steps [data-reached] .timeline-dot {
+  color: var(--committed);
+}
+.timeline-steps [data-current] .timeline-dot {
+  border-color: var(--status);
+  color: var(--status);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--status) 10%, transparent);
+}
+.timeline-steps [data-current] strong {
+  color: var(--status);
+  font-weight: 700;
+}
+.timeline-steps button:hover .timeline-dot {
+  border-color: currentColor;
+}
 /* ── live events ────────────────────────────────────────────────────── */
 
 .work-stream-gap {
@@ -373,37 +287,83 @@
   padding-top: 5px;
 }
 
-@media (max-width: 860px) {
-  .timeline-steps {
-    grid-template-columns: 1fr;
-    gap: 2px;
+@media (max-width: 819px) {
+  .playback {
+    margin-top: 12px;
+    gap: 10px;
+    padding: 12px 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
-
-  .timeline-steps::before,
-  .timeline-steps li::before {
+  .playback-title {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .timeline-controls {
+    max-width: 370px;
+    width: 100%;
+    justify-self: center;
+    gap: 6px;
+  }
+  .timeline-controls button {
+    min-width: 36px;
+  }
+  .timeline-controls .timeline-play {
+    min-width: 50px;
+  }
+  .timeline-steps {
+    grid-column: span 2;
+    display: flex;
+    justify-content: space-evenly;
+    gap: 4px;
+  }
+  .timeline-steps li {
+    flex: 1;
+    min-width: 0;
+  }
+  .timeline-steps button {
+    flex-direction: column;
+    justify-content: flex-start;
+    font-size: 11px;
+    gap: 4px;
+    padding: 3px 0;
+  }
+  .timeline-steps li:not(:first-child):before {
+    width: calc(100% + 4px);
+    height: 1px;
+    bottom: auto;
+    top: 15px;
+    left: calc(-50% - 4px);
+  }
+  .timeline-steps small {
     display: none;
   }
-
-  .timeline-steps li button {
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    text-align: left;
-    padding: 5px 8px;
-    border-radius: var(--r-sm);
+  .playback > .compare-trigger {
+    grid-row: 1;
+    grid-column: 2;
   }
-
-  .timeline-steps li[data-current] button {
-    background: var(--bg-sunken);
+  .event-list li {
+    gap: 8px;
   }
-
-  .timeline-steps li button small {
-    margin-left: auto;
+}
+@media (max-width: 480px) {
+  .timeline-controls {
+    gap: 2px;
   }
-
-  .timeline-controls .timeline-note {
-    margin-left: 0;
-    text-align: left;
-    flex-basis: 100%;
+  .timeline-controls .timeline-play {
+    min-width: 36px;
+  }
+  .timeline-controls button {
+    min-width: 32px;
+  }
+  .timeline-controls .timeline-play span {
+    display: none;
+  }
+  .timeline-steps button {
+    font-size: 10px;
   }
 }

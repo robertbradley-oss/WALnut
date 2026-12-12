@@ -1,156 +1,59 @@
 .experiments {
   display: flex;
   flex-direction: column;
-  gap: 13px;
-  padding: 4px 18px 4px 0;
-  min-width: 0;
+  gap: 15px;
 }
-
-.experiments-head h2 {
-  margin-top: 3px;
-  font-size: 19px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.experiments-head p {
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-faint);
-}
-
 .experiment-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+  margin-inline: -9px;
 }
-
 .experiment-list button {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 10px 11px;
+  gap: 12px;
+  color: var(--ink-faint);
   text-align: left;
-  border: 1px solid var(--line);
+  padding: 11px 10px;
   border-radius: var(--r);
-  background: var(--bg-sunken);
   transition:
-    border-color var(--quick) var(--ease),
-    background var(--quick) var(--ease);
+    color var(--quick),
+    background var(--quick);
 }
-
-.experiment-list button:hover:not(:disabled) {
-  border-color: var(--line-strong);
+.experiment-list button:hover:enabled {
+  color: var(--ink);
   background: var(--bg-raised);
 }
-
 .experiment-list button[aria-pressed="true"] {
-  border-color: var(--selected-line);
   background: var(--selected-soft);
-}
-
-.experiment-number {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--ink-ghost);
-  flex: none;
-}
-
-.experiment-list button[aria-pressed="true"] .experiment-number {
   color: var(--selected);
 }
-
-.experiment-body {
-  flex: 1;
-  min-width: 0;
+.experiment-list button > .icon:last-child {
+  margin-left: auto;
+  visibility: hidden;
 }
-
+.experiment-list button[aria-pressed="true"] > .icon:last-child {
+  visibility: visible;
+}
+.experiment-body {
+  display: grid;
+  gap: 4px;
+  line-height: 1.3;
+}
 .experiment-body strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
   color: var(--ink);
 }
-
 .experiment-body small {
-  display: block;
-  font-size: 11px;
-  color: var(--ink-faint);
-  margin-top: 1px;
-}
-
-.experiment-list button i {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--ink-ghost);
-  flex: none;
-}
-
-.experiment-list button[aria-pressed="true"] i {
-  color: var(--selected);
-}
-
-.experiment-list button:disabled {
-  opacity: 0.5;
-}
-
-/* ── brief ──────────────────────────────────────────────────────────── */
-
-.experiment-brief {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 2px 0;
-}
-
-.experiment-brief > p {
   font-size: 12px;
-  line-height: 1.5;
+  color: var(--ink-faint);
+}
+.experiment-brief {
+  font-size: 13px;
   color: var(--ink-dim);
 }
-
-.experiment-brief dl {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.experiment-brief dl > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-left: 10px;
-  border-left: 2px solid var(--line-strong);
-}
-
-.experiment-brief dl > div[data-outcome] {
-  border-left-color: var(--committed);
-}
-
-.experiment-brief dt {
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-ghost);
-}
-
-.experiment-brief dd {
-  margin: 0;
-  font-size: 11px;
-  color: var(--ink-dim);
-}
-
-.experiment-brief dl > div[data-outcome] dd {
-  color: var(--committed);
-}
-
-/* ── run ────────────────────────────────────────────────────────────── */
-
 .experiment-run {
   display: flex;
   align-items: center;
@@ -188,7 +91,7 @@
 
 .experiment-scope {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--ink-ghost);
 }
@@ -205,44 +108,12 @@
 
 /* ── provenance ─────────────────────────────────────────────────────── */
 
-.story-source {
-  margin-top: auto;
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
-}
-
-.story-source > summary {
-  cursor: pointer;
-  list-style: none;
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-faint);
-  padding: 3px 0;
-}
-
-.story-source > summary::-webkit-details-marker {
-  display: none;
-}
-
-.story-source > summary::before {
-  content: "▸ ";
-  color: var(--ink-ghost);
-}
-
-.story-source[open] > summary::before {
-  content: "▾ ";
-}
-
-.story-source > summary:hover {
-  color: var(--ink-dim);
-}
-
 .story-source dl {
-  margin: 8px 0 0;
+  margin: 0 0 20px;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 4px 10px;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .story-source dt {
@@ -259,4 +130,54 @@
   color: var(--ink-faint);
   word-break: break-word;
   line-height: 1.45;
+}
+
+@media (max-width: 819px) {
+  .experiments h2,
+  .experiment-body small,
+  .experiment-list button > .icon:last-child {
+    display: none;
+  }
+  .experiment-list {
+    flex-direction: row;
+    gap: 5px;
+    margin: 0;
+  }
+  .experiment-list button {
+    flex: 1;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 3px;
+    gap: 8px;
+  }
+  .experiment-body strong {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .experiment-list button[aria-pressed="true"] strong {
+    color: var(--selected);
+  }
+  .experiment-run {
+    padding-block: 8px;
+  }
+  .experiments:has(+ .playback) .experiment-run {
+    align-self: center;
+    border: 0;
+    background: none;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 580px) {
+  .experiment-list button {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .experiment-body strong {
+    font-size: 11.5px;
+  }
+  .experiment-list button > .icon {
+    width: 17px;
+    height: 17px;
+  }
 }

@@ -19,6 +19,7 @@ export interface EngineEvent {
   page_id: number | null;
   related_page: number | null;
   detail: string;
+  written_page_ids?: number[];
 }
 export interface Snapshot {
   schema_version: number;
