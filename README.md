@@ -69,7 +69,7 @@ Step with the arrow keys or play and pause with Space while the workspace has fo
 
 [![Comparing a staged batch and the committed split. The metadata and original leaf changed, two pages were added, and the main file is unchanged.](docs/media/inspector/comparison.png)](docs/replay.md)
 
-In **Live database**, choose **Open crash lab** → **Compare all 13 stops** to run the same write on 13 separate disposable databases. Select a row to see whether commit returned, what recovery replayed, and which records survived. The [inspector guide](docs/usage.md) explains how to read the results.
+In **Live database**, choose **Open crash lab** → **Run both stops** to compare the recovered trees before and after commit. Select a tree to inspect its keys. Try **After log sync** against **After commit** to see a write survive without a reply. **Compare all 13 stops** runs the same write on 13 separate disposable databases. The [inspector guide](docs/usage.md) explains how to read the results.
 
 ## Under the hood
 

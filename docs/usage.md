@@ -54,6 +54,12 @@ Recorded playback stays available when the engine disconnects. Playback changes 
 
 **Exact stop point** covers 13 positions from before the first log write through the final reset sync. Choose **Compare all 13 stops** to repeat the selected workload in a fresh disposable database at each position. **Stop after this trial** lets the current worker finish recovery before stopping the series. A failed trial leaves earlier results available.
 
+For a closer look, set **Exact stop point** and **Compare with**, then choose **Run both stops**. WALnut runs the earlier stop first (A), then the later one (B) in a separate database. Each rectangle represents one recovered page. Blue marks baseline pages and green marks pages from the new generation. Select either tree to see its verified keys and receipt. Changing the controls prepares the next run. The comparison keeps the labels from the completed trials.
+
+- Compare **Before commit** with **After commit** to see the root change and both keys appear together.
+- Compare **After log sync** with **After commit** to see why a missing reply does not mean a failed write.
+- Compare **After commit** with **After log reset** to see the same records recovered with and without log replay.
+
 Each row shows whether commit returned, whether both attempted records or neither survived, and how many log transactions recovery applied. Select a row to see its receipt and file path. A complete commit can survive before the caller receives a reply. These trials terminate child processes and leave the live database alone. They cannot establish power-loss behavior.
 
 ## Follow a batch into the log

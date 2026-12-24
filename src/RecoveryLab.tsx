@@ -3,6 +3,7 @@ import type { LabResult } from "./types";
 import { boundaries } from "./boundaries";
 import { pageName, shortKey } from "./pages";
 import { Icon } from "./Icon";
+import { StopComparison } from "./StopComparison";
 
 export function RecoveryLab({
   error,
@@ -24,19 +25,32 @@ export function RecoveryLab({
   const [workload, setWorkload] = useState("root_split");
   const [reports, setReports] = useState<LabResult[]>([]);
   const [selected, setSelected] = useState("");
-  const [all, setAll] = useState(false);
+  const [mode, setMode] = useState<"single" | "pair" | "all">("single");
+  const [other, setOther] = useState("after_frame");
+  const all = mode === "all";
+  function choose(point: string) {
+    if (point === other) setOther(boundary);
+    setBoundary(point);
+  }
   const [stopped, setStopped] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const scenario = boundaries.find((point) => point.boundary === boundary)!;
   const result = reports.find((r) => r.run_id === selected) ?? reports.at(-1);
-  const start = (sweep: boolean) => {
+  const start = (next: typeof mode) => {
     setReports([]);
     setSelected("");
-    setAll(sweep);
+    setMode(next);
     setStopped(false);
     controller.current = new AbortController();
     void run(
-      sweep ? boundaries.map((p) => p.boundary) : [boundary],
+      boundaries
+        .filter(
+          (p) =>
+            next === "all" ||
+            p.boundary === boundary ||
+            (next === "pair" && p.boundary === other),
+        )
+        .map((p) => p.boundary),
       workload,
       (receipt) => setReports((prev) => [...prev, receipt]),
       controller.current.signal,
@@ -79,7 +93,7 @@ export function RecoveryLab({
                 key={s.boundary}
                 aria-pressed={boundary === s.boundary}
                 disabled={running}
-                onClick={() => setBoundary(s.boundary)}
+                onClick={() => choose(s.boundary)}
               >
                 <span>0{i + 1}</span>
                 {s.name}
@@ -91,7 +105,7 @@ export function RecoveryLab({
           <select
             value={boundary}
             disabled={running}
-            onChange={(e) => setBoundary(e.target.value)}
+            onChange={(e) => choose(e.target.value)}
           >
             {boundaries.map((item, i) => (
               <option key={item.boundary} value={item.boundary}>
@@ -104,12 +118,38 @@ export function RecoveryLab({
         <button
           className="lab-run"
           disabled={disabled}
-          onClick={() => start(false)}
+          onClick={() => start("single")}
         >
-          {running && !all
+          {running && mode === "single"
             ? "Terminating and recovering…"
             : "Run crash & recover"}
           <span aria-hidden="true">↗</span>
+        </button>
+        <label className="lab-workload pair-select">
+          Compare with
+          <select
+            value={other}
+            disabled={running}
+            onChange={(e) => setOther(e.target.value)}
+          >
+            {boundaries.map((item, i) => (
+              <option
+                key={item.boundary}
+                value={item.boundary}
+                disabled={item.boundary === boundary}
+              >
+                {i + 1}. {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="lab-sweep"
+          disabled={disabled}
+          onClick={() => start("pair")}
+        >
+          <Icon name="compare" />
+          {running && mode === "pair" ? "Comparing stops…" : "Run both stops"}
         </button>
         {running && all ? (
           <button
@@ -125,7 +165,7 @@ export function RecoveryLab({
         ) : (
           <button
             className="lab-sweep"
-            onClick={() => start(true)}
+            onClick={() => start("all")}
             disabled={disabled}
           >
             <Icon name="compare" /> Compare all {boundaries.length} stops
@@ -142,6 +182,19 @@ export function RecoveryLab({
         </small>
       </div>
       <div className="trial-results">
+        {mode === "pair" &&
+          (reports.length === 2 && result ? (
+            <StopComparison
+              pair={[reports[0], reports[1]]}
+              selected={result}
+              onSelect={setSelected}
+            />
+          ) : (
+            <p role="status" className="pair-progress">
+              {error ? "Comparison interrupted" : "Running two stops"} ·{" "}
+              {reports.length}/2 verified
+            </p>
+          ))}
         {all && (
           <section className="sweep" aria-label="Crash comparison">
             <header>

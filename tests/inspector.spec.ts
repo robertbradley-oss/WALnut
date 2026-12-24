@@ -1780,3 +1780,91 @@ test("trace a selected key from a leaf without touching a draft or staged writes
   await page.locator(".inspect-record").first().click();
   await expect(page.getByRole("button", { name: "Trace GET" })).toHaveCount(0);
 });
+
+test("paired stops show verified trees, missing replies, and checkpoint recovery", async ({
+  page,
+  database,
+}, info) => {
+  await page.goto(database.url);
+  await page.getByRole("button", { name: "Stage in batch" }).click();
+  await expect(page.getByTestId("staged-count")).toHaveText("1");
+  const original = await snapshot(page, database.url);
+  await page.getByRole("button", { name: "Open crash lab" }).click();
+  const pair = page.getByRole("region", { name: "Recovered trees" });
+  const run = page.getByRole("button", { name: "Run both stops" });
+  const other = page.getByRole("combobox", {
+    name: "Compare with",
+    exact: true,
+  });
+  const point = page.getByLabel("Exact stop point");
+  const row = (label: string) =>
+    pair.getByRole("row").filter({ hasText: label }).getByRole("cell");
+  await run.click();
+  await expect(pair.getByRole("status")).toContainText("Only the later stop");
+  await expect(row("Records")).toHaveText(["116", "118"]);
+  await expect(row("Levels")).toHaveText(["2", "3"]);
+  const diagrams = pair.getByRole("img");
+  await expect(diagrams.nth(0).locator("rect")).toHaveCount(59);
+  await expect(diagrams.nth(1).locator("rect")).toHaveCount(62);
+  await pair.getByRole("button").first().press("Enter");
+  await expect(page.locator(".lab-result h3")).toHaveText(
+    "No partial batch escaped.",
+  );
+  await pair.getByRole("button").last().click();
+  await expect(page.locator(".lab-result h3")).toHaveText(
+    "The whole batch survived.",
+  );
+  await page
+    .locator(".recovery-lab")
+    .screenshot({ path: info.outputPath("pair.png"), animations: "disabled" });
+  await point.selectOption("after_frame");
+  await expect(other).toHaveValue("after_commit_return");
+  await point.selectOption("after_wal_sync");
+  await run.click();
+  await expect(pair.getByRole("status")).toContainText("missing reply");
+  await expect(row("Commit reply")).toHaveText(["No", "Yes"]);
+  await expect(row("Keys found")).toHaveText(["2 of 2", "2 of 2"]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByLabel("Workload").selectOption("leaf_split");
+  await point.selectOption("after_reset_sync");
+  await run.click();
+  await expect(row("Log replays")).toHaveText(["1", "0"]);
+  await expect(row("Records")).toHaveText(["5", "5"]);
+  await expect(pair.getByRole("status")).toContainText("main file");
+  await expect(diagrams.first().locator("rect")).toHaveCount(3);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+  await pair.screenshot({
+    path: info.outputPath("pair-mobile.png"),
+    animations: "disabled",
+  });
+  await other.selectOption("after_commit_marker");
+  await run.click();
+  await expect(pair).toContainText("power-loss");
+  expect(await snapshot(page, database.url)).toEqual(original);
+});
+
+test("an interrupted pair keeps only the verified receipt", async ({
+  page,
+  database,
+}) => {
+  await page.goto(database.url);
+  await page.getByRole("button", { name: "Open crash lab" }).click();
+  let requests = 0;
+  await page.route("**/api/lab?*", async (route) => {
+    if (++requests === 1) return route.continue();
+    await route.fulfill({ status: 200, json: {} });
+  });
+  await page.getByRole("button", { name: "Run both stops" }).click();
+  await expect(page.locator(".pair-progress")).toHaveText(
+    "Comparison interrupted · 1/2 verified",
+  );
+  await expect(page.locator(".lab-result h3")).toHaveText(
+    "No partial batch escaped.",
+  );
+  await expect(page.locator(".stop-pair")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toBeVisible();
+});

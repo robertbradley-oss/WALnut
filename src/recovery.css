@@ -522,3 +522,115 @@
     font-size: 11px;
   }
 }
+
+.pair-select {
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.stop-pair {
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--bg-sunken);
+  min-width: 0;
+}
+.stop-pair h3 {
+  font-size: 17px;
+}
+.stop-pair p,
+.pair-progress {
+  font: 13px/1.55 var(--sans);
+  color: var(--ink-dim);
+  margin-top: 6px;
+}
+.pair-trees {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 10px;
+}
+.pair-trees button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 6px;
+  border-radius: var(--r);
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  font: 600 13px/1.4 var(--sans);
+}
+.pair-trees button[aria-pressed="true"] {
+  border-color: var(--selected);
+  background: var(--selected-soft);
+}
+.pair-trees button:hover {
+  border-color: var(--selected);
+}
+.pair-trees b {
+  color: var(--selected);
+  font-family: var(--mono);
+  margin-right: 4px;
+}
+.pair-trees svg {
+  width: 100%;
+  max-width: 400px;
+}
+.pair-trees strong {
+  font: 600 12px var(--mono);
+}
+.stop-pair .tree-key {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  font: 11px var(--mono);
+}
+.tree-key span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  background: var(--checkpointed);
+}
+.tree-key span + span::before {
+  background: var(--committed);
+}
+.stop-pair table {
+  width: 100%;
+  table-layout: fixed;
+  margin: 14px 0;
+  border-collapse: collapse;
+  font: 12px var(--mono);
+  color: var(--ink-dim);
+}
+.stop-pair th,
+.stop-pair td {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 4px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.stop-pair th:first-child {
+  width: 40%;
+  text-align: left;
+  font-family: var(--sans);
+}
+.stop-pair tr[data-changed="true"] {
+  color: var(--ink);
+  background: var(--bg-raised);
+}
+@media (max-width: 520px) {
+  .pair-trees button {
+    font-size: 12px;
+  }
+  .stop-pair table,
+  .stop-pair .tree-key {
+    font-size: 10.5px;
+  }
+  .stop-pair .tree-key {
+    gap: 10px;
+  }
+}
