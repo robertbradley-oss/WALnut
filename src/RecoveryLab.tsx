@@ -234,149 +234,167 @@ export function RecoveryLab({
             </p>
           </section>
         )}
-        <div className="lab-console" aria-live="polite" aria-busy={running}>
-          <div className="console-bar">
-            <span className="console-lights" aria-hidden="true">
-              ● ● ●
-            </span>
-            <span>RECOVERY RECEIPT</span>
-            <span>{running ? "RUNNING" : result ? "VERIFIED" : "READY"}</span>
-          </div>
-          {result ? (
-            <div className="lab-result" key={result.run_id}>
-              <div className="receipt-status">
-                <span>
-                  <Icon name="tick" />
-                </span>
-                <div>
-                  <small>
-                    {boundaries
-                      .find((s) => s.boundary === result.boundary)
-                      ?.name.toUpperCase()}{" "}
-                    ·{" "}
-                    {result.scenario === "root_split"
-                      ? "ROOT SPLIT"
-                      : "FIRST SPLIT"}
-                  </small>
-                  <h3>
-                    {result.outcome === "batch_recovered"
-                      ? "The whole batch survived."
-                      : "No partial batch escaped."}
-                  </h3>
-                </div>
-              </div>
-              <dl className="receipt-facts">
-                <div>
-                  <dt>PROCESS</dt>
-                  <dd>PID {result.process_id} · terminated</dd>
-                </div>
-                <div>
-                  <dt>COMMIT RETURNED</dt>
-                  <dd>{result.commit_returned ? "Yes" : "No"}</dd>
-                </div>
-                <div>
-                  <dt>TAIL DISCARDED</dt>
-                  <dd>
-                    {result.snapshot.recovery.discarded_tail_bytes.toLocaleString()}{" "}
-                    bytes
-                  </dd>
-                </div>
-                <div>
-                  <dt>RECOVERED STATE</dt>
-                  <dd>Generation {result.snapshot.generation}</dd>
-                </div>
-                <div>
-                  <dt>TREE HEIGHT</dt>
-                  <dd>
-                    {result.baseline.tree_height} →{" "}
-                    {result.snapshot.tree_height} levels
-                  </dd>
-                </div>
-                <div>
-                  <dt>NODE PAGES</dt>
-                  <dd>
-                    {result.baseline.page_count} → {result.snapshot.page_count}
-                  </dd>
-                </div>
-                <div>
-                  <dt>ROOT PAGE</dt>
-                  <dd>
-                    {pageName(result.baseline.root_page_id)} →{" "}
-                    {pageName(result.snapshot.root_page_id)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>VERIFIED RECORDS</dt>
-                  <dd>{result.verified_records} · every key and value</dd>
-                </div>
-              </dl>
-              <div className="receipt-records">
-                <div>
-                  <span>KEY</span>
-                  <span>AFTER REOPEN</span>
-                </div>
-                {result.attempted.map((r) => (
-                  <div key={r.key}>
-                    <strong title={r.key}>{shortKey(r.key)}</strong>
-                    <code>
-                      {r.found
-                        ? `${r.value_bytes?.toLocaleString()} B · ${pageName(r.page_id ?? 0)}`
-                        : "Absent"}
-                    </code>
-                  </div>
-                ))}
-              </div>
-              <p className="receipt-foot">
-                {result.outcome === "batch_recovered"
-                  ? "Both records and every page in the split recovered together."
-                  : "Both attempted records are absent. The original tree is intact."}{" "}
-                All {result.baseline.record_count} baseline records survived.
-              </p>
-              <details>
-                <summary>Inspect the evidence</summary>
-                <p className="evidence-path">{result.database_path}</p>
-                <pre>
-                  {JSON.stringify(
-                    {
-                      run: result.run_id,
-                      boundary: result.boundary,
-                      paused_at: result.paused_at,
-                      scenario: result.scenario,
-                      baseline: result.baseline,
-                      attempted: result.attempted,
-                      state_crc32: result.snapshot.state_checksum,
-                      exit: result.process_exit,
-                      recovery: result.snapshot.recovery,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </details>
-            </div>
-          ) : (
-            <div className="lab-ready">
-              <div className="terminal-prompt">$ walnut lab</div>
-              <p>
-                Start with{" "}
-                {workload === "root_split"
-                  ? "116 saved records across 59 pages"
-                  : "3 saved records in one leaf"}
-                .
-              </p>
-              <p>
-                Insert <b>two 1,000-byte values</b>. Trigger{" "}
-                {workload === "root_split"
-                  ? "a leaf split, a branch split, and a new root"
-                  : "a leaf split and a new root"}
-                .
-              </p>
-              <p>Stop the worker. Reopen the files.</p>
-              <span>The result here comes from the recovered database.</span>
-            </div>
-          )}
-        </div>
+        <RecoveryReceipt
+          result={result}
+          running={running}
+          workload={workload}
+        />
       </div>
     </section>
+  );
+}
+
+export function RecoveryReceipt({
+  result,
+  running,
+  workload,
+}: {
+  result: LabResult | undefined;
+  running: boolean;
+  workload: string;
+}) {
+  return (
+    <div className="lab-console" aria-live="polite" aria-busy={running}>
+      <div className="console-bar">
+        <span className="console-lights" aria-hidden="true">
+          ● ● ●
+        </span>
+        <span>RECOVERY RECEIPT</span>
+        <span>{running ? "RUNNING" : result ? "VERIFIED" : "READY"}</span>
+      </div>
+      {result ? (
+        <div className="lab-result" key={result.run_id}>
+          <div className="receipt-status">
+            <span>
+              <Icon name="tick" />
+            </span>
+            <div>
+              <small>
+                {boundaries
+                  .find((s) => s.boundary === result.boundary)
+                  ?.name.toUpperCase()}{" "}
+                ·{" "}
+                {result.scenario === "root_split"
+                  ? "ROOT SPLIT"
+                  : "FIRST SPLIT"}
+              </small>
+              <h3>
+                {result.outcome === "batch_recovered"
+                  ? "The whole batch survived."
+                  : "No partial batch escaped."}
+              </h3>
+            </div>
+          </div>
+          <dl className="receipt-facts">
+            <div>
+              <dt>PROCESS</dt>
+              <dd>PID {result.process_id} · terminated</dd>
+            </div>
+            <div>
+              <dt>COMMIT RETURNED</dt>
+              <dd>{result.commit_returned ? "Yes" : "No"}</dd>
+            </div>
+            <div>
+              <dt>TAIL DISCARDED</dt>
+              <dd>
+                {result.snapshot.recovery.discarded_tail_bytes.toLocaleString()}{" "}
+                bytes
+              </dd>
+            </div>
+            <div>
+              <dt>RECOVERED STATE</dt>
+              <dd>Generation {result.snapshot.generation}</dd>
+            </div>
+            <div>
+              <dt>TREE HEIGHT</dt>
+              <dd>
+                {result.baseline.tree_height} → {result.snapshot.tree_height}{" "}
+                levels
+              </dd>
+            </div>
+            <div>
+              <dt>NODE PAGES</dt>
+              <dd>
+                {result.baseline.page_count} → {result.snapshot.page_count}
+              </dd>
+            </div>
+            <div>
+              <dt>ROOT PAGE</dt>
+              <dd>
+                {pageName(result.baseline.root_page_id)} →{" "}
+                {pageName(result.snapshot.root_page_id)}
+              </dd>
+            </div>
+            <div>
+              <dt>VERIFIED RECORDS</dt>
+              <dd>{result.verified_records} · every key and value</dd>
+            </div>
+          </dl>
+          <div className="receipt-records">
+            <div>
+              <span>KEY</span>
+              <span>AFTER REOPEN</span>
+            </div>
+            {result.attempted.map((r) => (
+              <div key={r.key}>
+                <strong title={r.key}>{shortKey(r.key)}</strong>
+                <code>
+                  {r.found
+                    ? `${r.value_bytes?.toLocaleString()} B · ${pageName(r.page_id ?? 0)}`
+                    : "Absent"}
+                </code>
+              </div>
+            ))}
+          </div>
+          <p className="receipt-foot">
+            {result.outcome === "batch_recovered"
+              ? "Both records and every page in the split recovered together."
+              : "Both attempted records are absent. The original tree is intact."}{" "}
+            All {result.baseline.record_count} baseline records survived.
+          </p>
+          <details>
+            <summary>Inspect the evidence</summary>
+            <p className="evidence-path">{result.database_path}</p>
+            <pre>
+              {JSON.stringify(
+                {
+                  run: result.run_id,
+                  boundary: result.boundary,
+                  paused_at: result.paused_at,
+                  scenario: result.scenario,
+                  baseline: result.baseline,
+                  attempted: result.attempted,
+                  state_crc32: result.snapshot.state_checksum,
+                  exit: result.process_exit,
+                  recovery: result.snapshot.recovery,
+                },
+                null,
+                2,
+              )}
+            </pre>
+          </details>
+        </div>
+      ) : (
+        <div className="lab-ready">
+          <div className="terminal-prompt">$ walnut lab</div>
+          <p>
+            Start with{" "}
+            {workload === "root_split"
+              ? "116 saved records across 59 pages"
+              : "3 saved records in one leaf"}
+            .
+          </p>
+          <p>
+            Insert <b>two 1,000-byte values</b>. Trigger{" "}
+            {workload === "root_split"
+              ? "a leaf split, a branch split, and a new root"
+              : "a leaf split and a new root"}
+            .
+          </p>
+          <p>Stop the worker. Reopen the files.</p>
+          <span>The result here comes from the recovered database.</span>
+        </div>
+      )}
+    </div>
   );
 }

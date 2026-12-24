@@ -248,6 +248,14 @@ test("damaged and unsupported embedded recordings fail visibly without network f
     if (/^https?:/.test(request.url())) requests.push(request.url());
   });
   for (const [name, data] of [
+    ["incomplete-stops", { ...bundle, stops: bundle.stops!.slice(1) }],
+    [
+      "misplaced-stop",
+      {
+        ...bundle,
+        stops: bundle.stops!.map((r, i) => (i === 1 ? bundle.stops![0] : r)),
+      },
+    ],
     ["unsupported", { ...bundle, schema_version: 99 }],
     [
       "missing-page",
@@ -398,4 +406,57 @@ test("the transport stays in reach and keyboard shortcuts leave native controls 
   await expect(page.locator(".player-state")).toContainText("1/4");
   await page.locator(".node-key").first().click();
   await expect(page.getByLabel("Selected record bytes")).toBeVisible();
+});
+
+test("compare recorded stops offline, including missing replies, both trees and both workloads", async ({
+  page,
+  context,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    if (/^https?:/.test(r.url())) requests.push(r.url());
+  });
+  await context.setOffline(true);
+  expect(bundle.stops).toHaveLength(26);
+  for (const r of bundle.stops!) {
+    expect(r.database_path).toMatch(
+      /^recordings\/(root|leaf)_split\/stop-\d+\.db$/,
+    );
+    expect(r.process_terminated).toBe(true);
+  }
+  await page.goto(pathToFileURL(file).href + "#crash-lab");
+  const d = page.getByRole("dialog", { name: "Recorded crash lab" });
+  await expect(d).toBeVisible();
+  const earlier = d.getByLabel("Earlier stop");
+  const later = d.getByLabel("Later stop");
+  const trees = d.getByRole("region", { name: "Recovered trees" });
+  const rows = trees.locator("tbody tr");
+  await expect(rows.nth(2).locator("td")).toHaveText(["116", "118"]);
+  await trees.getByRole("button", { name: /Before commit/ }).click();
+  await expect(d.locator(".receipt-records")).toContainText("Absent");
+  await earlier.selectOption("after_wal_sync");
+  await expect(rows.nth(0).locator("td")).toHaveText(["No", "Yes"]);
+  await expect(rows.nth(2).locator("td")).toHaveText(["118", "118"]);
+  await expect(trees.getByRole("status")).toContainText("missing reply");
+  await later.selectOption("after_reset_sync");
+  await earlier.selectOption("after_commit_return");
+  await expect(rows.nth(6).locator("td")).toHaveText(["1", "0"]);
+  await d.getByLabel("Workload").selectOption("leaf_split");
+  await earlier.selectOption("before_frame");
+  await expect(rows.nth(2).locator("td")).toHaveText(["3", "5"]);
+  await trees.getByRole("button", { name: /After log reset/ }).click();
+  await d.getByText("Inspect the evidence").click();
+  await expect(d.locator("pre")).toContainText(bundle.stops!.at(-1)!.run_id);
+  for (const width of [1440, 860, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await d.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  const trigger = page.getByRole("button", { name: /Compare crash stops/ });
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(d).toBeVisible();
+  await d.getByRole("button", { name: "Close crash lab" }).click();
+  await expect(d).toBeHidden();
+  expect(requests).toEqual([]);
 });

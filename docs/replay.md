@@ -23,6 +23,12 @@ Frames contain verified snapshots and every page's captured committed/checkpoint
 
 The export changes only the machine-specific database paths to recording-relative labels. Run IDs, session IDs, worker receipts, workload, page bytes, and events stay intact. Raw local source files remain under the printed `work/replay-export-*` directory.
 
+## Compare crash stops
+
+Choose **Compare crash stops** or open the viewer at `#crash-lab`. Pick a first split or root split, then two different points in the write. Select either tree for the worker receipt. Try **After log sync** and **After commit** to compare identical recovered records when only one caller received a reply.
+
+The exporter runs `walnut lab` in a separate disposable database for each of 13 stops per workload. It replaces local paths in the 26 receipts. The viewer validates each receipt against its workload and expected stop before offering comparisons. Changing a selection reads the captured results. Use the [live lab](usage.md) to run new trials. These are process stops and cannot establish survival of a physical power failure.
+
 ## Compare two steps
 
 Choose **Compare steps** in the playback controls. Pick a start and an end to compare the same page ID across captures. Each mark covers a 256-byte block of the committed page. The main-file column compares checkpoint images separately. When both steps lack a checkpoint image, the main-file column reads **No image**. Selecting a record takes you to its location at the later step.

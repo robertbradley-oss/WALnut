@@ -1,6 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { validateStory } from "./protocol";
-import type { RecordedStory, StoryScenario, WalFrame } from "./types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { validateLabResult, validateStory } from "./protocol";
+import { RecordedStops } from "./RecordedStops";
+import { boundaries } from "./boundaries";
+import type {
+  LabResult,
+  RecordedStory,
+  StoryScenario,
+  WalFrame,
+} from "./types";
 import { Experiments, StorySource } from "./Experiments";
 import { RecordedTimeline } from "./Timeline";
 import { Structure } from "./Structure";
@@ -30,6 +37,7 @@ export interface ReplayBundle {
     path_redaction: string;
   };
   stories: RecordedStory[];
+  stops?: LabResult[];
   notices: string;
 }
 
@@ -67,6 +75,22 @@ export function readBundle(input: unknown): ReplayBundle {
       throw new Error("Recording sources are inconsistent.");
     scenarios.add(story.scenario);
   }
+  if (value.stops !== undefined) {
+    const stops = value.stops;
+    if (!Array.isArray(stops) || stops.length !== 2 * boundaries.length)
+      throw new Error("Incomplete crash lab recording.");
+    const runs = new Set<string>();
+    for (const [i, input] of stops.entries()) {
+      const result = validateLabResult(
+        input,
+        boundaries[i % boundaries.length].boundary,
+        i < boundaries.length ? "root_split" : "leaf_split",
+      );
+      if (runs.has(result.run_id))
+        throw new Error("Repeated crash lab receipt.");
+      runs.add(result.run_id);
+    }
+  }
   return value;
 }
 
@@ -82,6 +106,7 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
   const [page, setPage] = useState(story.frames[0].focus_page_id);
   const [key, setKey] = useState("");
   const [playing, setPlaying] = useState(false);
+  const pause = useCallback(() => setPlaying(false), []);
   const [speed, setSpeed] = useState(1);
   const frame = story.frames[index];
   const snapshot = useMemo(
@@ -168,7 +193,7 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
         Skip to workspace
       </a>
 
-      <Header watchSplit={watchSplit} onHelp={() => setPlaying(false)} />
+      <Header watchSplit={watchSplit} onHelp={pause} />
       <main id="workspace" tabIndex={-1}>
         <OperationBar
           operation={operation}
@@ -215,6 +240,9 @@ export default function ReplayApp({ bundle }: { bundle: ReplayBundle }) {
               error=""
               recorded
             />
+            {bundle.stops && (
+              <RecordedStops stops={bundle.stops} pause={pause} />
+            )}
             <RecordedTimeline
               story={story}
               index={index}

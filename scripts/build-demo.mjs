@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { boundaries } from "../src/boundaries.ts";
 import { root, environment } from "./toolchain.mjs";
 
 const env = environment();
@@ -37,6 +38,21 @@ const stories = ["split", "recovery", "checkpoint"].map((scenario) => {
   story.source.database_path = `recordings/${scenario}/story.db`;
   return story;
 });
+// Use the same stop order and disposable worker as the live lab.
+const stops = ["root_split", "leaf_split"].flatMap((scenario) =>
+  boundaries.map(({ boundary }, index) => {
+    const receipt = JSON.parse(
+      run(executable, ["lab", scratch, boundary, scenario]),
+    );
+    receipt.database_path = `recordings/${scenario}/stop-${index + 1}.db`;
+    if (
+      JSON.stringify(receipt).includes(JSON.stringify(scratch).slice(1, -1))
+    ) {
+      throw new Error("Local crash lab path in recording.");
+    }
+    return receipt;
+  }),
+);
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 if (stories.some((story) => story.source.engine_version !== pkg.version))
   throw new Error("Engine and package versions disagree.");
@@ -72,6 +88,7 @@ const bundle = {
       "Original local database paths are replaced with recording-relative labels. Pages, bytes, events, and process receipts are unchanged.",
   },
   stories,
+  stops,
   notices,
 };
 const css = readFileSync(resolve(root, "work/replay-build/replay.css"), "utf8");
@@ -121,7 +138,7 @@ writeFileSync(
   `${JSON.stringify(manifest, null, 2)}\n`,
 );
 console.log(
-  `Exported ${stories.length} real recordings to ${resolve(destination, "index.html")} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB).`,
+  `Exported ${stories.length} stories and ${stops.length} worker stops to ${resolve(destination, "index.html")} (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MiB).`,
 );
 console.log(
   `Source: ${bundle.source.revision}${bundle.source.dirty ? " (working tree changes)" : " (clean)"}. Raw local captures: ${scratch}`,

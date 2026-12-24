@@ -35,7 +35,9 @@ The same colours follow each write through the inspector.
 
 **Explore offline.** [Build the self-contained demo](docs/replay.md) and open `dist-demo/index.html`. You can compare any two steps in a recording without starting the server.
 
-The [published demo](https://robertbradley-oss.github.io/WALnut/) and [v0.1.0 download](https://github.com/robertbradley-oss/WALnut/releases/tag/v0.1.0) are separate snapshots. Build from this checkout for the interface shown here.
+In the [recorded crash lab](https://robertbradley-oss.github.io/WALnut/#crash-lab), pick any two of 13 stops for either split. Select a recovered tree to see the worker receipt. The local lab runs fresh trials.
+
+The [published demo](https://robertbradley-oss.github.io/WALnut/) and [v0.1.0 download](https://github.com/robertbradley-oss/WALnut/releases/tag/v0.1.0) are separate snapshots. Build from this checkout for the live database and fresh crash trials.
 
 **Run the engine.** Install **Node 24.19.0**, **Rust 1.98.1** and a native linker such as MSVC Build Tools on Windows or a C toolchain on Linux.
 

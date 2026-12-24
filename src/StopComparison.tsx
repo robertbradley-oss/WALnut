@@ -174,7 +174,7 @@ export function StopComparison({
           ))}
         </tbody>
       </table>
-      <p>Select a tree to inspect its receipt below.</p>
+      <p>Select a tree to inspect its receipt.</p>
     </section>
   );
 }

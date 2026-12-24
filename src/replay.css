@@ -114,3 +114,74 @@
     margin-bottom: 6px;
   }
 }
+
+.open-stops {
+  width: 100%;
+  margin-top: 14px;
+  justify-content: center;
+}
+.lab-dialog.recorded-stops {
+  width: min(1090px, 94vw);
+}
+.stops-content {
+  padding: clamp(10px, 2vw, 24px);
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stops-content > p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+.stops-controls,
+.stops-results {
+  display: grid;
+  gap: 14px;
+}
+.stops-controls {
+  grid-template-columns: minmax(190px, 0.75fr) repeat(2, minmax(0, 1fr));
+}
+.stops-controls select {
+  width: 100%;
+  min-width: 0;
+}
+.stops-results {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .stops-results,
+  .stops-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stops-controls {
+    gap: 9px;
+  }
+  .stops-content {
+    gap: 12px;
+  }
+}
+@media (max-width: 819px) {
+  .open-stops {
+    margin: 8px auto 0;
+    padding-block: 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .recorded-stops .lab-result {
+    padding: 10px;
+    gap: 10px;
+  }
+  .recorded-stops .receipt-records > div {
+    gap: 4px;
+    font-size: 9px;
+  }
+  .recorded-stops .receipt-facts > div {
+    padding: 7px 6px;
+  }
+  .recorded-stops .console-bar {
+    font-size: 9px;
+  }
+}
